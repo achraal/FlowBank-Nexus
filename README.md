@@ -27,6 +27,7 @@
 - [Prerequisites & Requirements](#-prerequisites--requirements)
 - [Getting Started & Startup Sequence](#-getting-started--startup-sequence)
 - [Endpoints & Dashboards](#-endpoints--dashboards)
+- [Application Screenshots & Verification](#-application-screenshots--verification)
 - [Configuration Reference](#-configuration-reference)
 
 ---
@@ -305,6 +306,52 @@ npm start
 | **EBank MCP Endpoint** | `http://localhost:8082/mcp` | Streamable HTTP MCP server |
 | **EBank Bot REST Chat** | `http://localhost:8083/chat?query=Bonjour` | Synchronous chatbot query endpoint |
 | **EBank Bot Streaming Chat** | `http://localhost:8083/chatStream?query=Bonjour` | Reactive streaming chatbot endpoint |
+
+---
+
+## 📸 Application Screenshots & Verification
+
+Below are test screenshots verifying each component of the FlowBank-Nexus ecosystem in action.
+
+### 1. Service Discovery (Eureka Registry)
+
+All microservices (`CUSTOMER-SERVICE`, `EBANK-BOT`, `EBANK-SERVICE`, and `GATEWAY-SERVICE`) registered and running with `UP` status on `http://localhost:8761`:
+
+![Eureka Service Registry](screens/eureka%20test.png)
+
+### 2. Angular Web Application (`angular-front`)
+
+- **Bank Accounts View (`/accounts`)**: Displays all bank accounts (`ID`, `Balance`, `Date`, `Type`, `CustomerId`) fetched dynamically through the API Gateway.
+
+![Angular Accounts List](screens/test%20getAllAccounts%20angular.png)
+
+- **AI Chatbot Streaming Interface (`/bot`)**: Demonstrates progressive `chatStream` responses rendered as a Markdown table alongside the global HTTP loading interceptor spinner.
+
+![Angular ChatStream with Loading Interceptor](screens/test%20angular%20chatStream%20ebank-bot%20avec%20interceptor.png)
+
+### 3. Microservices & AI Endpoints (Swagger UI)
+
+- **Customer Service (`GET /customers`)**: OpenAPI test on `http://localhost:8081/swagger-ui.html` returning customer records (`200 OK`).
+
+![Swagger Customer Service getAllCustomers](screens/test%20swagger%20getAll%20customers.png)
+
+- **EBank Service (`GET /accounts`)**: OpenAPI test on `http://localhost:8082/swagger-ui.html` returning bank account records (`200 OK`).
+
+![Swagger EBank Service getAllBankAccounts](screens/test%20swagger%20getAll%20accounts.png)
+
+- **EBank Bot (`GET /chat`)**: OpenAPI test on `http://localhost:8083/swagger-ui.html` querying `"liste des customers"` and returning MCP-retrieved customer data (`200 OK`).
+
+![Swagger EBank Bot Chat Endpoint](screens/test%20ebankchatbot.png)
+
+### 4. Multi-Channel Bot Interfaces
+
+- **Telegram Bot (`EbankBot`)**: Querying `"liste des comptes bancaires"` and receiving formatted bank account details retrieved via MCP tools.
+
+![Telegram EbankBot Test](screens/test%20telegram%20ebank%20bot.png)
+
+- **Discord Bot (`ebank-app`)**: Querying `"liste des customers"` via Direct Message and receiving a formatted customer table retrieved via MCP tools.
+
+![Discord EbankBot Test](screens/test%20discord%20ebank%20bot.png)
 
 ---
 
