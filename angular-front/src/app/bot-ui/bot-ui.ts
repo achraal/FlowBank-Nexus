@@ -1,45 +1,32 @@
-import {Component, inject} from '@angular/core';
-import {LoadingService} from '../services/loading';
-import {FormsModule} from '@angular/forms';
-import {HttpClient, HttpDownloadProgressEvent, HttpEventType} from '@angular/common/http';
-import {map, Observable} from 'rxjs';
-import {MarkdownComponent} from 'ngx-markdown';
-import {AsyncPipe} from '@angular/common';
+import { AsyncPipe } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MarkdownComponent } from 'ngx-markdown';
+import { Observable } from 'rxjs';
+import { BotService, BotStreamEvent } from '../services/bot.service';
+import { LoadingService } from '../services/loading';
 
 @Component({
   standalone: true,
-  imports: [
-    AsyncPipe,
-    FormsModule,
-    MarkdownComponent
-  ],
+  imports: [AsyncPipe, FormsModule, MarkdownComponent],
   selector: 'app-bot-ui',
   styleUrl: './bot-ui.css',
   templateUrl: './bot-ui.html',
 })
 export class BotUi {
-  public loadingService = inject(LoadingService);
-  query: any;
-  http = inject(HttpClient);
-  response$!: Observable<any>
-  askAgent(){
-    this.response$ = this.http.get('http://localhost:5555/EBANK-BOT/chat?query=' + this.query,
-      {responseType: 'text'})
-  }
-  askAgentStream(){
-    this.response$ = this.http.get('http://localhost:5555/EBANK-BOT/chatStream?query=' + this.query,
-      {responseType: 'text', observe:'events', reportDownloadProgress: true})
-      .pipe(map(event => {
-        switch (event.type) {
-          case HttpEventType.Sent:
-            return {'type' : 'Sent'};
-          case HttpEventType.DownloadProgress:
-            return {type : "Response", content : (event as HttpDownloadProgressEvent).partialText};
-          case HttpEventType.Response:
-            return {type : "Response", content : event.body};
-          default:
-            return {type: 'Other', data: event};
-        }
-      }))
+  private readonly botService = inject(BotService);
+  public readonly loadingService = inject(LoadingService);
+
+  query = '';
+  response$?: Observable<BotStreamEvent>;
+  private readonly conversationId = `web-${crypto.randomUUID()}`;
+
+  /**
+   * Lance une requête en streaming vers l'assistant IA si la saisie n'est pas vide.
+   */
+  askAgentStream(): void {
+    const trimmed = this.query.trim();
+    if (!trimmed) return;
+    this.response$ = this.botService.askStream(trimmed, this.conversationId);
   }
 }

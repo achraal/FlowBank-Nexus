@@ -1,46 +1,43 @@
 package com.achraf.customerservice.service;
 
-import com.achraf.customerservice.entities.Customer;
-import com.achraf.customerservice.repository.CustomerRepository;
-import org.springaicommunity.mcp.annotation.McpTool;
-import org.springaicommunity.mcp.annotation.McpToolParam;
-import org.springframework.stereotype.Service;
+import com.achraf.customerservice.dto.CustomerRequestDTO;
+import com.achraf.customerservice.dto.CustomerResponseDTO;
 
 import java.util.List;
 
-@Service
-public class CustomerService {
-    private CustomerRepository customerRepository;
-
-    public CustomerService(CustomerRepository customerRepository) {
-        this.customerRepository = customerRepository;
-    }
-
-    @McpTool(description = "Get all customers")
-    public List<Customer> getAllCustomers(){
-        return customerRepository.findAll();
-    }
-
-    @McpTool(description = "Find a customer by id")
-    public Customer getCustomerById(@McpToolParam(description = "The customer id") Long id){
-        return customerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
-    }
-
-    @McpTool(description = "Save a new customer")
-    public Customer saveCustomer(@McpToolParam(description = "The Customer to save (name, email)") Customer customer){
-        return customerRepository.save(customer);
-    }
-
-//    public Customer updateCustomer(Customer customer){
-//        return customerRepository.save(customer);
-//    }
-//
-//    public void deleteCustomer(Long id){
-//        customerRepository.deleteById(id);
-//    }
-//
-//    public void deleteAllCustomers(){
-//        customerRepository.deleteAll();
-//    }
+public interface CustomerService {
+    /**
+     * Récupère la liste complète des clients.
+     *
+     * @return liste des clients au format {@link CustomerResponseDTO}
+     */
+    List<CustomerResponseDTO> getAllCustomers();
+    /**
+     * Recherche un client par son identifiant unique.
+     *
+     * @param id identifiant du client
+     * @return client correspondant au format {@link CustomerResponseDTO}
+     */
+    CustomerResponseDTO getCustomerById(Long id);
+    /**
+     * Crée et enregistre un nouveau client après vérification de l'unicité de l'email.
+     *
+     * @param request données validées du client à créer
+     * @return client créé avec son identifiant généré
+     */
+    CustomerResponseDTO saveCustomer(CustomerRequestDTO request);
+    /**
+     * Met à jour les informations d'un client existant.
+     *
+     * @param id identifiant du client à modifier
+     * @param request nouvelles données validées du client
+     * @return client mis à jour
+     */
+    CustomerResponseDTO updateCustomer(Long id, CustomerRequestDTO request);
+    /**
+     * Supprime un client à partir de son identifiant.
+     *
+     * @param id identifiant du client à supprimer
+     */
+    void deleteCustomer(Long id);
 }

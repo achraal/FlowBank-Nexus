@@ -47,13 +47,17 @@ public class TelegramBot extends TelegramLongPollingBot {
         }
     }
 
+    /**
+     * Traite les messages entrants (texte et images) depuis Telegram et renvoie la réponse de l'agent IA.
+     *
+     * @param telegramRequest mise à jour reçue de l'API Telegram
+     */
     @Override
     public void onUpdateReceived(Update telegramRequest) {
+        if (!telegramRequest.hasMessage()) return;
+        Long chatId = telegramRequest.getMessage().getChatId();
         try {
-            if (!telegramRequest.hasMessage()) return;
-
             String messageText = telegramRequest.getMessage().getText();
-            Long chatId = telegramRequest.getMessage().getChatId();
             List<PhotoSize> photos = telegramRequest.getMessage().getPhoto();
             List<Media> mediaList = new ArrayList<>();
             String caption = null;
@@ -62,35 +66,28 @@ public class TelegramBot extends TelegramLongPollingBot {
                 caption = telegramRequest.getMessage().getCaption();
                 if (caption == null) caption = "What do you see in this image";
 
-                // Récupérer la photo de la plus haute qualité (la dernière de la liste)
                 PhotoSize ps = photos.get(photos.size() - 1);
-                String fileId = ps.getFileId();
                 GetFile getFile = new GetFile();
-                getFile.setFileId(fileId);
+                getFile.setFileId(ps.getFileId());
                 File file = execute(getFile);
-                String filePath = file.getFilePath();
 
-                String textUrl = "https://api.telegram.org/file/bot" + getBotToken() + "/" + filePath;
-                URL fileUrl = new URL(textUrl);
-
-                mediaList.add(new Media(MimeTypeUtils.IMAGE_PNG, new UrlResource(fileUrl)));
+                String textUrl = "https://api.telegram.org/file/bot" + getBotToken() + "/" + file.getFilePath();
+                mediaList.add(new Media(MimeTypeUtils.IMAGE_PNG, new UrlResource(new URL(textUrl))));
             }
 
             String query = messageText != null ? messageText : caption;
             UserMessage.Builder userMessageBuilder = UserMessage.builder()
                     .text(query != null ? query : "Analyse cette image.");
-            if (!mediaList.isEmpty()) {
-                for (Media media : mediaList) {
-                    userMessageBuilder.media(media);
-                }
-            }
+            mediaList.forEach(userMessageBuilder::media);
 
-            UserMessage userMessage = userMessageBuilder.build();
             sendTypingQuestion(chatId);
-            String answer = ebankAIAgent.chat(new Prompt(userMessage));
+            String answer = ebankAIAgent.chat(new Prompt(userMessageBuilder.build()), "telegram-" + chatId);
             sendTextMessage(chatId, answer);
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            try {
+                sendTextMessage(chatId, "Une erreur est survenue lors du traitement de votre demande.");
+            } catch (TelegramApiException ignored) {
+            }
         }
     }
 

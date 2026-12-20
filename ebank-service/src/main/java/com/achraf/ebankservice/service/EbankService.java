@@ -1,62 +1,46 @@
 package com.achraf.ebankservice.service;
 
-import com.achraf.ebankservice.entities.BankAccount;
-import com.achraf.ebankservice.feign.CustomerRestClient;
-import com.achraf.ebankservice.model.Customer;
-import com.achraf.ebankservice.repository.BankAccountRepository;
-import org.springaicommunity.mcp.annotation.McpTool;
-import org.springaicommunity.mcp.annotation.McpToolParam;
-import org.springframework.stereotype.Service;
+import com.achraf.ebankservice.dto.BankAccountRequestDTO;
+import com.achraf.ebankservice.dto.BankAccountResponseDTO;
 
-import java.util.Date;
 import java.util.List;
-import java.util.UUID;
 
-@Service
-public class EbankService {
-    private BankAccountRepository accountRepository;
-    private CustomerRestClient customerRestClient;
+public interface EbankService {
+    /**
+     * Récupère la liste complète des comptes bancaires.
+     *
+     * @return liste des comptes au format {@link BankAccountResponseDTO}
+     */
+    List<BankAccountResponseDTO> getAllBankAccounts();
 
-    public EbankService(BankAccountRepository accountRepository, CustomerRestClient customerRestClient) {
-        this.accountRepository = accountRepository;
-        this.customerRestClient = customerRestClient;
-    }
+    /**
+     * Recherche un compte bancaire par son identifiant unique et enrichit les données client via Feign.
+     *
+     * @param id identifiant UUID du compte
+     * @return compte correspondant au format {@link BankAccountResponseDTO}
+     */
+    BankAccountResponseDTO getAccountById(String id);
 
-    @McpTool(description = "Get all bank accounts")
-    public List<BankAccount> getAllBankAccounts() {
-        return accountRepository.findAll();
-    }
+    /**
+     * Récupère tous les comptes bancaires rattachés à un client.
+     *
+     * @param customerId identifiant du client
+     * @return liste des comptes du client
+     */
+    List<BankAccountResponseDTO> getAccountsByCustomerId(Long customerId);
 
-    @McpTool(description = "Get a bank account by id")
-    public BankAccount getAccountById(@McpToolParam(description = "The bank account id") String id) {
-        BankAccount account = accountRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("BankAccount not found"));
-        account.setCustomer(
-                customerRestClient.getCustomerById(account.getCustomerId()));
-        return account;
-    }
+    /**
+     * Crée et enregistre un nouveau compte bancaire après vérification de l'existence du client.
+     *
+     * @param request données validées du compte à créer
+     * @return compte créé avec son identifiant UUID et sa date de création
+     */
+    BankAccountResponseDTO save(BankAccountRequestDTO request);
 
-    @McpTool(description = "Save a new bank account")
-    public BankAccount save(@McpToolParam(description = "The bank account to save (balance, type, customerId") BankAccount bankAccount) {
-        try{
-            Customer customer = customerRestClient.getCustomerById(bankAccount.getCustomerId());
-            bankAccount.setId(UUID.randomUUID().toString());
-            bankAccount.setCreatedAt(new Date());
-            return accountRepository.save(bankAccount);
-        }catch (Exception e){
-            throw new RuntimeException(e.getMessage());
-        }
-    }
-
-//    public BankAccount updateCustomer(BankAccount customer){
-//        return customerRepository.save(customer);
-//    }
-//
-//    public void deleteCustomer(Long id){
-//        customerRepository.deleteById(id);
-//    }
-//
-//    public void deleteAllCustomers(){
-//        customerRepository.deleteAll();
-//    }
+    /**
+     * Supprime un compte bancaire par son identifiant.
+     *
+     * @param id identifiant UUID du compte à supprimer
+     */
+    void deleteAccount(String id);
 }

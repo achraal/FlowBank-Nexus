@@ -1,17 +1,18 @@
 export interface Account {
-  id?: string;
-  balance?: number;
-  createdAt?: string;
-  type?: string;
-  customerId?: string;
+  id: string;
+  balance: number;
+  createdAt: string;
+  type: string;
+  customerId: number;
 }
 
-export enum RequestStatus{
-  SUCCESS, ERROR
+export enum RequestStatus {
+  SUCCESS = 'SUCCESS',
+  ERROR = 'ERROR',
 }
 
 export interface AccountListState {
   accounts?: Account[];
-  status?: RequestStatus;
+  status: RequestStatus;
   errorMessage?: string;
 }

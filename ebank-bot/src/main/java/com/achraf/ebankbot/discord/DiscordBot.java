@@ -8,19 +8,24 @@ import org.springframework.ai.chat.prompt.Prompt;
 
 @DiscordController
 public class DiscordBot {
-    private EbankAIAgent ebankAIagent;
 
-    public DiscordBot(EbankAIAgent ebankAIagent) {
-        this.ebankAIagent = ebankAIagent;
+    private final EbankAIAgent ebankAIAgent;
+
+    public DiscordBot(EbankAIAgent ebankAIAgent) {
+        this.ebankAIAgent = ebankAIAgent;
     }
 
+    /**
+     * Écoute les messages Discord et répond en isolant la mémoire par salon ({@code channelId}).
+     *
+     * @param event événement de réception de message JDA
+     */
     @DiscordMapping
     public void perform(MessageReceivedEvent event) {
-        System.out.println(event);
         if (event.getAuthor().isBot()) return;
         String query = event.getMessage().getContentRaw();
-        String response = ebankAIagent.chat(new Prompt(query));
+        String conversationId = "discord-" + event.getChannel().getId();
+        String response = ebankAIAgent.chat(new Prompt(query), conversationId);
         event.getChannel().sendMessage(response).queue();
     }
 }
-
