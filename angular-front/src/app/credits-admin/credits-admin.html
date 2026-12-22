@@ -1,0 +1,74 @@
+<div class="p-3">
+  <h3 class="mb-3">Tableau de Bord Conseiller — Crédits</h3>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger">{{ errorMessage() }}</div>
+  }
+
+  @if (dashboard(); as d) {
+    <div class="row g-3 mb-4">
+      <div class="col-md-3"><div class="card text-center"><div class="card-body"><h6>Total</h6><h3>{{ d.totalRequests }}</h3></div></div></div>
+      <div class="col-md-3"><div class="card text-center border-warning"><div class="card-body"><h6>En attente</h6><h3>{{ d.pendingCount }}</h3></div></div></div>
+      <div class="col-md-3"><div class="card text-center border-success"><div class="card-body"><h6>Acceptées</h6><h3>{{ d.approvedCount }}</h3></div></div></div>
+      <div class="col-md-3"><div class="card text-center border-info"><div class="card-body"><h6>Montant accordé</h6><h5>{{ d.totalApprovedAmount | currency:'MAD':'symbol':'1.0-0' }}</h5></div></div></div>
+    </div>
+  }
+
+  <div class="d-flex gap-2 mb-3">
+    <select class="form-select" style="max-width: 220px" [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); refresh()">
+      <option [ngValue]="undefined">Tous les statuts</option>
+      <option value="PENDING">En attente</option>
+      <option value="APPROVED">Acceptées</option>
+      <option value="REJECTED">Refusées</option>
+    </select>
+  </div>
+
+  <table class="table table-striped table-hover align-middle">
+    <thead>
+    <tr>
+      <th>Référence</th>
+      <th>Client</th>
+      <th>Montant</th>
+      <th>Durée</th>
+      <th>Canal</th>
+      <th>Statut</th>
+      <th>Décision / Motif</th>
+    </tr>
+    </thead>
+    <tbody>
+      @for (c of credits(); track c.id) {
+        <tr>
+          <td><strong>{{ c.reference }}</strong></td>
+          <td>{{ c.customerEmail || c.userSub }}</td>
+          <td>{{ c.amount | currency:'MAD':'symbol':'1.2-2' }}</td>
+          <td>{{ c.durationMonths }} mois</td>
+          <td><span class="badge bg-secondary">{{ c.channel }}</span></td>
+          <td>
+            <span class="badge"
+                  [class.bg-warning]="c.status === 'PENDING'"
+                  [class.text-dark]="c.status === 'PENDING'"
+                  [class.bg-success]="c.status === 'APPROVED'"
+                  [class.bg-danger]="c.status === 'REJECTED'">
+              {{ c.status }}
+            </span>
+          </td>
+          <td>
+            @if (c.status === 'PENDING') {
+              <div class="d-flex gap-2">
+                <input [(ngModel)]="reasons[c.id]" type="text" class="form-control form-control-sm" placeholder="Motif obligatoire" />
+                <button class="btn btn-sm btn-success" (click)="decide(c.id, 'APPROVED')">Accepter</button>
+                <button class="btn btn-sm btn-danger" (click)="decide(c.id, 'REJECTED')">Refuser</button>
+              </div>
+            } @else {
+              <small><strong>{{ c.decidedBy }}</strong> : {{ c.decisionReason }} ({{ c.decidedAt | date:'dd/MM/yyyy HH:mm' }})</small>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="text-center text-muted">Aucune demande trouvée.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

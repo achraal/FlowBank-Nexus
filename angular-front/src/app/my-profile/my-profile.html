@@ -1,0 +1,52 @@
+<div class="p-3">
+  <h3 class="mb-3">Mon Profil & Mes Comptes</h3>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger">{{ errorMessage() }}</div>
+  }
+
+  @if (loadingService.isLoading()) {
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Loading...</span>
+    </div>
+  }
+
+  @if (profile(); as p) {
+    <div class="card mb-4 border-primary">
+      <div class="card-header bg-primary text-white">
+        <strong>Informations personnelles</strong>
+      </div>
+      <div class="card-body">
+        <p class="mb-1"><strong>ID Client :</strong> {{ p.id }}</p>
+        <p class="mb-1"><strong>Nom :</strong> {{ p.name }}</p>
+        <p class="mb-0"><strong>Email :</strong> {{ p.email }}</p>
+      </div>
+    </div>
+  }
+
+  <h5 class="mb-2">Mes comptes bancaires ({{ myAccounts().length }})</h5>
+  <table class="table table-striped table-hover">
+    <thead>
+    <tr>
+      <th>ID Compte</th>
+      <th>Type</th>
+      <th>Solde</th>
+      <th>Date de création</th>
+    </tr>
+    </thead>
+    <tbody>
+      @for (acc of myAccounts(); track acc.id) {
+        <tr>
+          <td>{{ acc.id }}</td>
+          <td>{{ acc.type }}</td>
+          <td>{{ acc.balance | currency:'MAD':'symbol':'1.2-2' }}</td>
+          <td>{{ acc.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4" class="text-center text-muted">Aucun compte associé à votre profil.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

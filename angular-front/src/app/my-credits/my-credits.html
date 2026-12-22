@@ -1,0 +1,109 @@
+<div class="p-3">
+  <h3 class="mb-3">Mes Demandes de Crédit</h3>
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger">{{ errorMessage() }}</div>
+  }
+  @if (lastReference()) {
+    <div class="alert alert-success">
+      Demande enregistrée avec succès ! Référence : <strong>{{ lastReference() }}</strong> (Statut : En attente).
+    </div>
+  }
+
+  <div class="row g-3 mb-4">
+    <!-- Formulaire Demande de Crédit -->
+    <div class="col-md-7">
+      <div class="card h-100">
+        <div class="card-body">
+          <h5 class="card-title">Nouvelle demande de crédit</h5>
+          <form (ngSubmit)="submitCredit()" class="row g-2 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label">Montant (MAD)</label>
+              <input [(ngModel)]="form.amount" name="amount" type="number" min="1" step="100" class="form-control" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Durée (mois)</label>
+              <input [(ngModel)]="form.durationMonths" name="durationMonths" type="number" min="1" max="360" class="form-control" required />
+            </div>
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-primary w-100">Déposer</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Association Telegram -->
+    <div class="col-md-5">
+      <div class="card h-100 border-info">
+        <div class="card-body">
+          <h5 class="card-title">Associer Telegram</h5>
+          <button class="btn btn-outline-info btn-sm mb-2" (click)="generateTelegramCode()">
+            Associer Telegram
+          </button>
+
+          @if (telegramLink(); as link) {
+            <div class="small">
+              <p class="mb-1"><strong>Code généré :</strong> <span class="badge bg-dark fs-6">{{ link.linkingCode }}</span></p>
+              <p class="mb-1"><strong>Expire le :</strong> {{ link.expiresAt | date:'dd/MM/yyyy HH:mm' }}</p>
+              <p class="mb-2 d-flex align-items-center gap-2">
+                <code>/link {{ link.linkingCode }}</code>
+                <button class="btn btn-sm btn-outline-secondary" (click)="copyCommand(link.linkingCode)">
+                  {{ copied() ? 'Copié !' : 'Copier' }}
+                </button>
+              </p>
+              <a
+                class="btn btn-sm btn-primary"
+                [href]="'https://t.me/EMSIAIBot?start=' + link.linkingCode"
+                target="_blank"
+                rel="noopener"
+              >
+                Ouvrir Telegram
+              </a>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historique des demandes du client -->
+  <table class="table table-striped table-hover">
+    <thead>
+    <tr>
+      <th>Référence</th>
+      <th>Montant</th>
+      <th>Durée</th>
+      <th>Canal</th>
+      <th>Statut</th>
+      <th>Motif décision</th>
+      <th>Date</th>
+    </tr>
+    </thead>
+    <tbody>
+      @for (c of myCredits(); track c.id) {
+        <tr>
+          <td><strong>{{ c.reference }}</strong></td>
+          <td>{{ c.amount | currency:'MAD':'symbol':'1.2-2' }}</td>
+          <td>{{ c.durationMonths }} mois</td>
+          <td><span class="badge bg-secondary">{{ c.channel }}</span></td>
+          <td>
+            <span class="badge"
+                  [class.bg-warning]="c.status === 'PENDING'"
+                  [class.text-dark]="c.status === 'PENDING'"
+                  [class.bg-success]="c.status === 'APPROVED'"
+                  [class.bg-danger]="c.status === 'REJECTED'">
+              {{ c.status === 'PENDING' ? 'En attente' : (c.status === 'APPROVED' ? 'Acceptée' : 'Refusée') }}
+            </span>
+          </td>
+          <td>{{ c.decisionReason || '-' }}</td>
+          <td>{{ c.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7" class="text-center text-muted">Aucune demande de crédit.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
