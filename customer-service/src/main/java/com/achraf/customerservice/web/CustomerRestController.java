@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +25,7 @@ public class CustomerRestController {
      * @return liste des clients
      */
     @GetMapping
+    @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<List<CustomerResponseDTO>> getAllCustomers() {
         return ResponseEntity.ok(customerService.getAllCustomers());
     }
@@ -35,6 +37,7 @@ public class CustomerRestController {
      * @return données du client trouvé
      */
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<CustomerResponseDTO> getCustomerById(@PathVariable Long id) {
         return ResponseEntity.ok(customerService.getCustomerById(id));
     }
@@ -46,6 +49,7 @@ public class CustomerRestController {
      * @return client créé
      */
     @PostMapping
+    @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<CustomerResponseDTO> saveCustomer(@Valid @RequestBody CustomerRequestDTO request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(customerService.saveCustomer(request));
     }
@@ -58,6 +62,7 @@ public class CustomerRestController {
      * @return client mis à jour
      */
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<CustomerResponseDTO> updateCustomer(
             @PathVariable Long id,
             @Valid @RequestBody CustomerRequestDTO request) {
@@ -71,8 +76,23 @@ public class CustomerRestController {
      * @return réponse vide en cas de succès
      */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<Void> deleteCustomer(@PathVariable Long id) {
         customerService.deleteCustomer(id);
         return ResponseEntity.noContent().build();
     }
+    /**
+     * Retourne le profil du client actuellement authentifié à partir de son JWT Keycloak.
+     *
+     * @param jwt token JWT de l'utilisateur connecté
+     * @return données du client connecté
+     */
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<CustomerResponseDTO> getMyProfile(
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
+        String email = jwt.getClaimAsString("email");
+        return ResponseEntity.ok(customerService.getCustomerByEmail(email));
+    }
+
 }

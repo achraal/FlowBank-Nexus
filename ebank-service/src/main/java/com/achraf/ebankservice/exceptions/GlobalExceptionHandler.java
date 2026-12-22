@@ -63,4 +63,20 @@ public class GlobalExceptionHandler {
                 "details", errors
         ));
     }
+    /**
+     * Gère le cas où le microservice {@code customer-service} est indisponible (HTTP 503 Service Unavailable).
+     *
+     * @param ex exception métier levée par le fallback Resilience4j
+     * @return réponse JSON structurée avec horodatage, code 503 et message
+     */
+    @ExceptionHandler(CustomerServiceUnavailableException.class)
+    public ResponseEntity handleServiceUnavailable(CustomerServiceUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", 503,
+                "error", "Service Unavailable",
+                "message", ex.getMessage()
+        ));
+    }
+
 }

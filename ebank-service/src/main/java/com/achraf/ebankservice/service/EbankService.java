@@ -43,4 +43,21 @@ public interface EbankService {
      * @param id identifiant UUID du compte à supprimer
      */
     void deleteAccount(String id);
+
+    /**
+     * Met à jour les informations d'un compte bancaire existant.
+     *
+     * @param id      identifiant UUID du compte à modifier
+     * @param request nouvelles données validées du compte
+     * @return compte mis à jour
+     */
+    BankAccountResponseDTO updateAccount(String id, BankAccountRequestDTO request);
+
+    /**
+     * Récupère tous les comptes bancaires appartenant au client connecté.
+     *
+     * @return liste des comptes du client connecté
+     */
+    List<BankAccountResponseDTO> getMyAccounts();
+
 }

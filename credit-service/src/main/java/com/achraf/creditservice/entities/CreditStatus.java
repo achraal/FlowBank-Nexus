@@ -1,4 +1,7 @@
 package com.achraf.creditservice.entities;
 
-public class CreditStatus {
+public enum CreditStatus {
+    PENDING,
+    APPROVED,
+    REJECTED
 }

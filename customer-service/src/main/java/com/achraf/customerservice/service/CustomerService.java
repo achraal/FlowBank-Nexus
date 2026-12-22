@@ -40,4 +40,13 @@ public interface CustomerService {
      * @param id identifiant du client à supprimer
      */
     void deleteCustomer(Long id);
+
+    /**
+     * Récupère un client par son adresse email.
+     *
+     * @param email email du client authentifié
+     * @return client correspondant au format {@link CustomerResponseDTO}
+     */
+    CustomerResponseDTO getCustomerByEmail(String email);
+
 }

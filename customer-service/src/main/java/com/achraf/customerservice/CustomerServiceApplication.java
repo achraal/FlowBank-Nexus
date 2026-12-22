@@ -1,6 +1,6 @@
 package com.achraf.customerservice;
 
-import com.achraf.customerservice.entities.Customer;
+import com.achraf.customerservice.dto.CustomerRequestDTO;
 import com.achraf.customerservice.service.CustomerService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
@@ -19,12 +19,12 @@ public class CustomerServiceApplication {
     @Bean
     CommandLineRunner commandLineRunner(CustomerService customerService) {
         return args -> {
-            List<String> names = List.of("Mohamed", "Achraf", "Nabil");
-            names.forEach(name -> {
-                customerService.saveCustomer(Customer.builder()
-                        .name(name).email(name + "@gmail.com")
-                        .build());
-            });
+            if (customerService.getAllCustomers().isEmpty()) {
+                List<String> names = List.of("Mohamed", "Achraf", "Nabil");
+                names.forEach(name ->
+                        customerService.saveCustomer(new CustomerRequestDTO(name, name.toLowerCase() + "@gmail.com"))
+                );
+            }
         };
     }
 }

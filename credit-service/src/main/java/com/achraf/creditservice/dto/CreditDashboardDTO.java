@@ -1,4 +1,11 @@
 package com.achraf.creditservice.dto;
 
-public class CreditDashboardDTO {
-}
+import java.math.BigDecimal;
+
+public record CreditDashboardDTO(
+        long totalRequests,
+        long pendingCount,
+        long approvedCount,
+        long rejectedCount,
+        BigDecimal totalApprovedAmount
+) {}

@@ -1,6 +1,6 @@
-package com.achraf.customerservice.security;
+package com.achraf.ebankservice.security;
 
-import com.achraf.customerservice.security.JwtAuthConverter;
+import com.achraf.ebankservice.security.JwtAuthConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

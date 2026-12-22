@@ -10,6 +10,7 @@ import com.achraf.customerservice.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springaicommunity.mcp.annotation.McpTool;
 import org.springaicommunity.mcp.annotation.McpToolParam;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +34,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Transactional(readOnly = true)
     @McpTool(description = "Get all customers")
     public List<CustomerResponseDTO> getAllCustomers() {
-        return customerRepository.findAll()
+        return customerRepository.findAll(Sort.by(Sort.Direction.ASC, "id"))
                 .stream()
                 .map(customerMapper::toResponseDTO)
                 .toList();
@@ -112,4 +113,20 @@ public class CustomerServiceImpl implements CustomerService {
         }
         customerRepository.deleteById(id);
     }
+
+    /**
+     * Récupère le profil d'un client à partir de son email en lecture seule.
+     *
+     * @param email email extrait du JWT Keycloak
+     * @return DTO du client trouvé
+     * @throws CustomerNotFoundException si aucun client ne correspond à cet email
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public CustomerResponseDTO getCustomerByEmail(String email) {
+        Customer customer = customerRepository.findByEmail(email)
+                .orElseThrow(() -> new CustomerNotFoundException("Customer not found with email: " + email));
+        return customerMapper.toResponseDTO(customer);
+    }
+
 }

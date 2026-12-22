@@ -12,6 +12,7 @@ import com.achraf.ebankservice.repository.BankAccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springaicommunity.mcp.annotation.McpTool;
 import org.springaicommunity.mcp.annotation.McpToolParam;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +37,7 @@ public class EbankServiceImpl implements EbankService {
     @Transactional(readOnly = true)
     @McpTool(description = "Get all bank accounts")
     public List<BankAccountResponseDTO> getAllBankAccounts() {
-        return accountRepository.findAll()
+        return accountRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .stream()
                 .map(accountMapper::toResponseDTO)
                 .toList();
@@ -112,4 +113,49 @@ public class EbankServiceImpl implements EbankService {
         }
         accountRepository.deleteById(id);
     }
+
+    /**
+     * Met à jour le solde, le type et le client d'un compte bancaire existant.
+     *
+     * @param id      identifiant UUID du compte à modifier
+     * @param request nouvelles données validées
+     * @return DTO du compte après mise à jour
+     * @throws BankAccountNotFoundException si le compte n'existe pas
+     * @throws CustomerNotFoundException    si le nouveau client n'existe pas
+     */
+    @Override
+    public BankAccountResponseDTO updateAccount(String id, BankAccountRequestDTO request) {
+        BankAccount account = accountRepository.findById(id)
+                .orElseThrow(() -> new BankAccountNotFoundException("BankAccount not found with id: " + id));
+        Customer customer = customerRestClient.getCustomerById(request.customerId());
+        if (customer == null) {
+            throw new CustomerNotFoundException("Customer not found with id: " + request.customerId());
+        }
+        account.setBalance(request.balance());
+        account.setType(request.type());
+        account.setCustomerId(request.customerId());
+        account.setCustomer(customer);
+        BankAccount updated = accountRepository.save(account);
+        updated.setCustomer(customer);
+        return accountMapper.toResponseDTO(updated);
+    }
+    /**
+     * Récupère l'identité du client connecté via {@code customer-service /customers/me}
+     * puis retourne uniquement ses propres comptes bancaires.
+     *
+     * @return liste des comptes appartenant au client connecté
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<BankAccountResponseDTO> getMyAccounts() {
+        Customer me = customerRestClient.getMyProfile();
+        return accountRepository.findByCustomerId(me.getId())
+                .stream()
+                .map(account -> {
+                    account.setCustomer(me);
+                    return accountMapper.toResponseDTO(account);
+                })
+                .toList();
+    }
+
 }
