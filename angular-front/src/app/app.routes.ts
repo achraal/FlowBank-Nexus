@@ -6,8 +6,10 @@ import { Customers } from './customers/customers';
 import { roleGuard } from './guards/role.guard';
 import { MyCredits } from './my-credits/my-credits';
 import { MyProfile } from './my-profile/my-profile';
+import { AnalyticsDashboard } from './analytics-dashboard/analytics-dashboard';
 
 export const routes: Routes = [
+  { path: 'analytics', component: AnalyticsDashboard, canActivate: [roleGuard('CONSEILLER')] },
   { path: 'profile', component: MyProfile, canActivate: [roleGuard('CLIENT')] },
   { path: 'my-credits', component: MyCredits, canActivate: [roleGuard('CLIENT')] },
   { path: 'credits-admin', component: CreditsAdmin, canActivate: [roleGuard('CONSEILLER')] },

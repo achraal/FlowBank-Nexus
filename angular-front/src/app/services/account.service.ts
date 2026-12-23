@@ -2,7 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Account, AccountRequest } from '../model/account.model';
+import {Account, AccountRequest} from '../model/account.model';
+import {OperationRequest, OperationResponse, TransferRequest} from '../model/analytics.model';
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {
@@ -42,6 +43,24 @@ export class AccountService {
   /** GET /accounts/me */
   getMyAccounts(): Observable<Account[]> {
     return this.http.get<Account[]>(`${this.baseUrl}/me`);
+  }
+
+  /** POST /accounts/{id}/operations (publie un événement Kafka) */
+  recordOperation(accountId: string, request: OperationRequest): Observable<OperationResponse> {
+    return this.http.post<OperationResponse>(`${this.baseUrl}/${accountId}/operations`, request);
+  }
+
+  /** GET /accounts/{id}/operations */
+  getOperations(accountId: string): Observable<OperationResponse[]> {
+    return this.http.get<OperationResponse[]>(`${this.baseUrl}/${accountId}/operations`);
+  }
+  /** GET /accounts/me/{accountId}/operations */
+  getMyAccountOperations(accountId: string): Observable<OperationResponse[]> {
+    return this.http.get<OperationResponse[]>(`${this.baseUrl}/me/${accountId}/operations`);
+  }
+  /** POST /accounts/me/transfer */
+  transfer(request: TransferRequest): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/me/transfer`, request);
   }
 
 }

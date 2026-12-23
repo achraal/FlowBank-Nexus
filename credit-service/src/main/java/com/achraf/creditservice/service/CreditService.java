@@ -7,6 +7,7 @@ import com.achraf.creditservice.dto.CreditRequestResponseDTO;
 import com.achraf.creditservice.entities.CreditStatus;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface CreditService {
@@ -45,7 +46,7 @@ public interface CreditService {
      * @param status filtre optionnel ({@code PENDING}, {@code APPROVED}, {@code REJECTED})
      * @return liste des demandes triées par date décroissante
      */
-    List<CreditRequestResponseDTO> getAllRequests(CreditStatus status);
+    List<CreditRequestResponseDTO> getAllRequests(CreditStatus status, LocalDateTime startDate, LocalDateTime endDate);
 
     /**
      * Enregistre la décision du conseiller (acceptation ou refus avec motif) sur une demande en attente.
@@ -62,5 +63,6 @@ public interface CreditService {
      *
      * @return statistiques globales et montant total approuvé
      */
-    CreditDashboardDTO getDashboard();
+    CreditDashboardDTO getDashboard(LocalDateTime startDate, LocalDateTime endDate);
+
 }

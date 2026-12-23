@@ -13,4 +13,6 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, String
      * @return liste des comptes du client
      */
     List<BankAccount> findByCustomerId(Long customerId);
+    List<BankAccount> findAllByOrderByCreatedAtAsc();
+    List<BankAccount> findByCustomerIdOrderByCreatedAtAsc(Long customerId);
 }

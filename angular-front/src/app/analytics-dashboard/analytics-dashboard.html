@@ -1,0 +1,109 @@
+<div class="p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Analyse Temps Réel des Opérations (Kafka Streams)</h3>
+    @if (lastUpdated(); as updated) {
+      <span class="badge bg-success">
+        <i class="bi bi-broadcast me-1"></i>
+        Actualisé à {{ updated | date:'HH:mm:ss' }} (auto 3s)
+      </span>
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-warning">{{ errorMessage() }}</div>
+  }
+
+  <!-- Cartes globales -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card text-center border-primary">
+        <div class="card-body">
+          <h6 class="text-muted">Total Opérations</h6>
+          <h3>{{ getTotalOperations() }}</h3>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card text-center border-success">
+        <div class="card-body">
+          <h6 class="text-muted">Total Crédits</h6>
+          <h3 class="text-success">{{ getTotalCredit() | currency:'MAD':'symbol':'1.2-2' }}</h3>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card text-center border-danger">
+        <div class="card-body">
+          <h6 class="text-muted">Total Débits</h6>
+          <h3 class="text-danger">{{ getTotalDebit() | currency:'MAD':'symbol':'1.2-2' }}</h3>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphique Temps Réel style Trading -->
+  <div class="card mb-4 shadow-sm">
+    <div class="card-header bg-dark text-light d-flex justify-content-between align-items-center">
+      <strong>Flux Temps Réel — Crédits / Débits / Flux Net</strong>
+      <span class="small text-secondary">Live (20 derniers points)</span>
+    </div>
+    <div class="card-body" style="height: 320px;">
+      <canvas #tradingChart></canvas>
+    </div>
+  </div>
+
+
+  <!-- Tableau par compte -->
+  <table class="table table-striped table-hover align-middle">
+    <thead>
+    <tr>
+      <th>ID Compte</th>
+      <th>Nb Opérations</th>
+      <th>Total Crédits</th>
+      <th>Total Débits</th>
+      <th>Flux Net</th>
+      <th>Fenêtre 5 min</th>
+    </tr>
+    </thead>
+    <tbody>
+      @for (s of stats(); track s.accountId) {
+        <tr>
+          <td><strong>{{ s.accountId }}</strong></td>
+          <td>{{ s.operationCount }}</td>
+          <td class="text-success">{{ s.totalCredit | currency:'MAD':'symbol':'1.2-2' }}</td>
+          <td class="text-danger">{{ s.totalDebit | currency:'MAD':'symbol':'1.2-2' }}</td>
+          <td [class.text-success]="s.netFlow >= 0" [class.text-danger]="s.netFlow < 0">
+            <strong>{{ s.netFlow | currency:'MAD':'symbol':'1.2-2' }}</strong>
+          </td>
+          <td>
+            <button class="btn btn-sm btn-outline-info" (click)="viewWindow(s.accountId)">
+              Voir fenêtre
+            </button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="text-center text-muted">
+            Aucune opération traitée par Kafka Streams pour le moment. Enregistrez un débit ou crédit depuis la page Comptes.
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <!-- Détail de la fenêtre glissante -->
+  @if (selectedWindow(); as win) {
+    <div class="card mt-3 border-info">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <strong>Fenêtre récente — Compte {{ win.accountId }}</strong>
+        <button class="btn btn-sm btn-close" (click)="selectedWindow.set(null)"></button>
+      </div>
+      <div class="card-body row text-center">
+        <div class="col-md-3"><strong>Opérations :</strong> {{ win.operationCount }}</div>
+        <div class="col-md-3 text-success"><strong>Crédits :</strong> {{ win.totalCredit | currency:'MAD':'symbol':'1.2-2' }}</div>
+        <div class="col-md-3 text-danger"><strong>Débits :</strong> {{ win.totalDebit | currency:'MAD':'symbol':'1.2-2' }}</div>
+        <div class="col-md-3"><strong>Flux net :</strong> {{ win.netFlow | currency:'MAD':'symbol':'1.2-2' }}</div>
+      </div>
+    </div>
+  }
+</div>

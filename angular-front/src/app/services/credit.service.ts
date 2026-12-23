@@ -24,8 +24,11 @@ export class CreditService {
     return this.http.get<CreditRequest[]>(`${this.baseUrl}/credits/my`);
   }
 
-  getAllCredits(status?: CreditStatus): Observable<CreditRequest[]> {
-    const params = status ? new HttpParams().set('status', status) : undefined;
+  getAllCredits(status?: CreditStatus, startDate?: string, endDate?: string): Observable<CreditRequest[]> {
+    let params = new HttpParams();
+    if (status) params = params.set('status', status);
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
     return this.http.get<CreditRequest[]>(`${this.baseUrl}/credits`, { params });
   }
 
@@ -33,8 +36,11 @@ export class CreditService {
     return this.http.patch<CreditRequest>(`${this.baseUrl}/credits/${id}/decision`, request);
   }
 
-  getDashboard(): Observable<CreditDashboard> {
-    return this.http.get<CreditDashboard>(`${this.baseUrl}/credits/dashboard`);
+  getDashboard(startDate?: string, endDate?: string): Observable<CreditDashboard> {
+    let params = new HttpParams();
+    if (startDate) params = params.set('startDate', startDate);
+    if (endDate) params = params.set('endDate', endDate);
+    return this.http.get<CreditDashboard>(`${this.baseUrl}/credits/dashboard`, { params });
   }
 
   generateTelegramLinkCode(): Observable<TelegramLinkCode> {

@@ -1,7 +1,6 @@
 package com.achraf.ebankservice.service;
 
-import com.achraf.ebankservice.dto.BankAccountRequestDTO;
-import com.achraf.ebankservice.dto.BankAccountResponseDTO;
+import com.achraf.ebankservice.dto.*;
 
 import java.util.List;
 
@@ -59,5 +58,19 @@ public interface EbankService {
      * @return liste des comptes du client connecté
      */
     List<BankAccountResponseDTO> getMyAccounts();
+    OperationResponseDTO recordOperation(String accountId, OperationRequestDTO request);
+    List<OperationResponseDTO> getOperationsByAccountId(String accountId);
+    /**
+     * Retourne l'historique des opérations d'un compte appartenant au client connecté.
+     *
+     * @param accountId identifiant du compte
+     * @return liste des opérations du compte
+     */
+    List<OperationResponseDTO> getMyAccountOperations(String accountId);
+    /**
+     * Effectue un virement entre le compte source du client connecté et un compte destinataire.
+     * Génère un DEBIT sur la source et un CREDIT sur la destination, puis publie les 2 événements Kafka.
+     */
+    void transfer(TransferRequestDTO request);
 
 }

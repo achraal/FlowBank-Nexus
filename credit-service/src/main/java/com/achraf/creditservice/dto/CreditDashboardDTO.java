@@ -7,5 +7,6 @@ public record CreditDashboardDTO(
         long pendingCount,
         long approvedCount,
         long rejectedCount,
-        BigDecimal totalApprovedAmount
+        BigDecimal totalApprovedAmount,
+        double averageDecisionHours
 ) {}

@@ -32,6 +32,7 @@ export interface CreditDashboard {
   approvedCount: number;
   rejectedCount: number;
   totalApprovedAmount: number;
+  averageDecisionHours: number;
 }
 
 export interface TelegramLinkCode {

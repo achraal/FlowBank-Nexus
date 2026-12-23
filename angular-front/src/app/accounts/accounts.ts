@@ -6,6 +6,7 @@ import { Customer } from '../model/customer.model';
 import { AccountService } from '../services/account.service';
 import { CustomerService } from '../services/customer.service';
 import { LoadingService } from '../services/loading';
+import {OperationRequest, OperationResponse} from '../model/analytics.model';
 
 @Component({
   standalone: true,
@@ -24,9 +25,11 @@ export class Accounts implements OnInit {
   selectedAccount = signal<Account | null>(null);
   editingId = signal<string | null>(null);
   errorMessage = signal<string | null>(null);
+  operations = signal<OperationResponse[]>([]);
 
   filterCustomerId: number | null = null;
   form: AccountRequest = { balance: 0, type: 'CURRENT', customerId: 0 };
+  opForm: OperationRequest = { type: 'CREDIT', amount: 1000, description: '' };
 
   ngOnInit(): void {
     this.loadCustomers();
@@ -66,11 +69,34 @@ export class Accounts implements OnInit {
     });
   }
 
+  loadOperations(accountId: string): void {
+    this.accountService.getOperations(accountId).subscribe({
+      next: (ops) => this.operations.set(ops),
+      error: () => this.operations.set([]),
+    });
+  }
+
   viewDetails(id: string): void {
     this.errorMessage.set(null);
+    this.loadOperations(id);
     this.accountService.getAccountById(id).subscribe({
       next: (acc) => this.selectedAccount.set(acc),
       error: (err) => this.errorMessage.set(err.error?.message || 'Compte introuvable'),
+    });
+
+  }
+
+  submitOperation(): void {
+    const acc = this.selectedAccount();
+    if (!acc) return;
+    this.errorMessage.set(null);
+    this.accountService.recordOperation(acc.id, this.opForm).subscribe({
+      next: () => {
+        this.opForm = { type: 'CREDIT', amount: 1000, description: '' };
+        this.viewDetails(acc.id);
+        this.loadAllAccounts();
+      },
+      error: (err) => this.errorMessage.set(err.error?.message || 'Erreur lors de l\'opération'),
     });
   }
 

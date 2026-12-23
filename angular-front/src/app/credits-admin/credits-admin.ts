@@ -23,12 +23,27 @@ export class CreditsAdmin implements OnInit {
     this.refresh();
   }
 
+  startDate = '';
+  endDate = '';
+
   refresh(): void {
-    this.creditService.getDashboard().subscribe({ next: (d) => this.dashboard.set(d) });
-    this.creditService.getAllCredits(this.filterStatus()).subscribe({
+    const start = this.startDate || undefined;
+    const end = this.endDate || undefined;
+
+    this.creditService.getDashboard(start, end).subscribe({
+      next: (d) => this.dashboard.set(d),
+    });
+    this.creditService.getAllCredits(this.filterStatus(), start, end).subscribe({
       next: (list) => this.credits.set(list),
       error: (err) => this.errorMessage.set(err.error?.message || 'Erreur lors du chargement des demandes'),
     });
+  }
+
+  resetFilters(): void {
+    this.filterStatus.set(undefined);
+    this.startDate = '';
+    this.endDate = '';
+    this.refresh();
   }
 
   decide(id: number, status: 'APPROVED' | 'REJECTED'): void {

@@ -2,9 +2,13 @@ package com.achraf.ebankservice.mapper;
 
 import com.achraf.ebankservice.dto.BankAccountRequestDTO;
 import com.achraf.ebankservice.dto.BankAccountResponseDTO;
+import com.achraf.ebankservice.dto.OperationResponseDTO;
+import com.achraf.ebankservice.entities.AccountOperation;
 import com.achraf.ebankservice.entities.BankAccount;
+import com.achraf.ebankservice.events.AccountOperationEvent;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
@@ -43,4 +47,37 @@ public class BankAccountMapper {
                 account.getCustomer()
         );
     }
+    /**
+     * Convertit une entité {@link AccountOperation} en DTO de réponse.
+     *
+     * @param operation entité persistée en base de données
+     * @return DTO exposé par l'API
+     */
+    public OperationResponseDTO toOperationResponseDTO(AccountOperation operation) {
+        return new OperationResponseDTO(
+                operation.getId(),
+                operation.getBankAccount().getId(),
+                operation.getType(),
+                operation.getAmount(),
+                operation.getDescription(),
+                operation.getOperationDate()
+        );
+    }
+
+    /**
+     * Convertit une opération persistée en événement Kafka {@link AccountOperationEvent}.
+     *
+     * @param operation entité persistée
+     * @return événement prêt à être publié sur le topic Kafka
+     */
+    public AccountOperationEvent toOperationEvent(AccountOperation operation) {
+        return new AccountOperationEvent(
+                operation.getId(),
+                operation.getBankAccount().getId(),
+                operation.getType().name(),
+                operation.getAmount(),
+                Instant.now()
+        );
+    }
+
 }

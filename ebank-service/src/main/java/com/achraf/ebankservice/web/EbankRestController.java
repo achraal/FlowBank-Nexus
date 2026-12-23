@@ -1,7 +1,6 @@
 package com.achraf.ebankservice.web;
 
-import com.achraf.ebankservice.dto.BankAccountRequestDTO;
-import com.achraf.ebankservice.dto.BankAccountResponseDTO;
+import com.achraf.ebankservice.dto.*;
 import com.achraf.ebankservice.service.EbankService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +36,7 @@ public class EbankRestController {
      * @return données du compte trouvé avec son client
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('CLIENT', 'CONSEILLER')")
+    @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<BankAccountResponseDTO> getBankAccountById(@PathVariable String id) {
         return ResponseEntity.ok(ebankService.getAccountById(id));
     }
@@ -104,5 +103,54 @@ public class EbankRestController {
         return ResponseEntity.ok(ebankService.getMyAccounts());
     }
 
+    /**
+     * Enregistre une opération (DEBIT ou CREDIT) sur un compte et publie un événement Kafka.
+     *
+     * @param id      identifiant du compte
+     * @param request données validées de l'opération
+     * @return opération créée (HTTP 201 Created)
+     */
+    @PostMapping("/{id}/operations")
+    @PreAuthorize("hasRole('CONSEILLER')")
+    public ResponseEntity<OperationResponseDTO> recordOperation(
+            @PathVariable String id,
+            @Valid @RequestBody OperationRequestDTO request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ebankService.recordOperation(id, request));
+    }
+
+    /**
+     * Retourne l'historique des opérations d'un compte bancaire.
+     *
+     * @param id identifiant du compte
+     * @return liste des opérations du compte
+     */
+    @GetMapping("/{id}/operations")
+    @PreAuthorize("hasRole('CONSEILLER')")
+    public ResponseEntity<List<OperationResponseDTO>> getOperations(@PathVariable String id) {
+        return ResponseEntity.ok(ebankService.getOperationsByAccountId(id));
+    }
+    /**
+     * Retourne l'historique des opérations d'un compte du client connecté (HTTP 200 OK).
+     *
+     * @param id identifiant du compte
+     * @return liste des opérations du compte
+     */
+    @GetMapping("/me/{id}/operations")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<List<OperationResponseDTO>> getMyAccountOperations(@PathVariable String id) {
+        return ResponseEntity.ok(ebankService.getMyAccountOperations(id));
+    }
+    /**
+     * Effectue un virement depuis un compte du client connecté vers un autre compte (HTTP 200 OK).
+     *
+     * @param request données validées du virement
+     * @return réponse vide en cas de succès
+     */
+    @PostMapping("/me/transfer")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<Void> transfer(@Valid @RequestBody TransferRequestDTO request) {
+        ebankService.transfer(request);
+        return ResponseEntity.ok().build();
+    }
 
 }

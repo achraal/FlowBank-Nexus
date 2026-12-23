@@ -22,11 +22,17 @@
           <li class="nav-item">
             <a class="nav-link" routerLink="/my-credits" routerLinkActive="active">Mes Crédits</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/profile" routerLinkActive="active">Mes Opérations</a>
+          </li>
         }
 
         @if (authService.hasRole('CONSEILLER')) {
           <li class="nav-item">
             <a class="nav-link" routerLink="/credits-admin" routerLinkActive="active">Tableau de bord Crédits</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/analytics" routerLinkActive="active">Analytics Kafka</a>
           </li>
           <li class="nav-item">
             <a class="nav-link" routerLink="/customers" routerLinkActive="active">Clients</a>

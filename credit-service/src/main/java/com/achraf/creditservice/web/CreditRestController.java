@@ -58,8 +58,12 @@ public class CreditRestController {
     @GetMapping
     @PreAuthorize("hasRole('CONSEILLER')")
     public ResponseEntity<List<CreditRequestResponseDTO>> getAllRequests(
-            @RequestParam(required = false) CreditStatus status) {
-        return ResponseEntity.ok(creditService.getAllRequests(status));
+            @RequestParam(required = false) CreditStatus status,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate startDate,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate endDate) {
+        java.time.LocalDateTime start = startDate != null ? startDate.atStartOfDay() : null;
+        java.time.LocalDateTime end = endDate != null ? endDate.atTime(23, 59, 59) : null;
+        return ResponseEntity.ok(creditService.getAllRequests(status, start, end));
     }
 
     /**
@@ -87,7 +91,11 @@ public class CreditRestController {
      */
     @GetMapping("/dashboard")
     @PreAuthorize("hasRole('CONSEILLER')")
-    public ResponseEntity<CreditDashboardDTO> getDashboard() {
-        return ResponseEntity.ok(creditService.getDashboard());
+    public ResponseEntity<CreditDashboardDTO> getDashboard(
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate startDate,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate endDate) {
+        java.time.LocalDateTime start = startDate != null ? startDate.atStartOfDay() : null;
+        java.time.LocalDateTime end = endDate != null ? endDate.atTime(23, 59, 59) : null;
+        return ResponseEntity.ok(creditService.getDashboard(start, end));
     }
 }

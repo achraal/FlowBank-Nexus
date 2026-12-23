@@ -8,15 +8,20 @@ import com.achraf.creditservice.exceptions.TelegramLinkException;
 import com.achraf.creditservice.mapper.CreditMapper;
 import com.achraf.creditservice.repository.CreditRequestRepository;
 import com.achraf.creditservice.repository.TelegramLinkRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springaicommunity.mcp.annotation.McpTool;
 import org.springaicommunity.mcp.annotation.McpToolParam;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -88,18 +93,22 @@ public class CreditServiceImpl implements CreditService {
     }
 
     /**
-     * Récupère l'ensemble des demandes de crédit pour le conseiller, avec filtrage optionnel par statut.
+     * Retourne toutes les demandes de crédit filtrées dynamiquement par statut et/ou période de dépôt.
      *
-     * @param status statut à filtrer ({@code PENDING}, {@code APPROVED}, {@code REJECTED}) ou {@code null} pour tout
-     * @return liste des demandes correspondantes triées par date décroissante
+     * @param status    statut optionnel
+     * @param startDate date de début de dépôt (incluse)
+     * @param endDate   date de fin de dépôt (incluse)
+     * @return liste des demandes correspondantes (ANGULAR + TELEGRAM)
      */
     @Override
     @Transactional(readOnly = true)
-    public List<CreditRequestResponseDTO> getAllRequests(CreditStatus status) {
-        List<CreditRequest> list = status == null
-                ? creditRequestRepository.findAllByOrderByCreatedAtDesc()
-                : creditRequestRepository.findByStatusOrderByCreatedAtDesc(status);
-        return list.stream().map(creditMapper::toResponseDTO).toList();
+    public List<CreditRequestResponseDTO> getAllRequests(
+            CreditStatus status, LocalDateTime startDate, LocalDateTime endDate) {
+        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
+        return creditRequestRepository.findAll(buildSpec(status, startDate, endDate), sort)
+                .stream()
+                .map(creditMapper::toResponseDTO)
+                .toList();
     }
 
     /**
@@ -133,20 +142,61 @@ public class CreditServiceImpl implements CreditService {
     }
 
     /**
-     * Calcule les indicateurs agrégés du tableau de bord conseiller.
+     * Calcule les indicateurs du tableau de bord conseiller sur une période donnée
+     * (incluant le délai moyen entre createdAt et decidedAt pour les demandes traitées).
      *
-     * @return statistiques globales (total, en attente, acceptées, refusées, montant total approuvé)
+     * @param startDate date de début de dépôt (incluse)
+     * @param endDate   date de fin de dépôt (incluse)
+     * @return indicateurs agrégés pour les deux canaux
      */
     @Override
     @Transactional(readOnly = true)
-    public CreditDashboardDTO getDashboard() {
-        return new CreditDashboardDTO(
-                creditRequestRepository.count(),
-                creditRequestRepository.countByStatus(CreditStatus.PENDING),
-                creditRequestRepository.countByStatus(CreditStatus.APPROVED),
-                creditRequestRepository.countByStatus(CreditStatus.REJECTED),
-                creditRequestRepository.sumAmountByStatus(CreditStatus.APPROVED)
-        );
+    public CreditDashboardDTO getDashboard(LocalDateTime startDate, LocalDateTime endDate) {
+        List<CreditRequest> requests = creditRequestRepository.findAll(buildSpec(null, startDate, endDate));
+
+        long total = requests.size();
+        long pending = requests.stream().filter(r -> r.getStatus() == CreditStatus.PENDING).count();
+        long approved = requests.stream().filter(r -> r.getStatus() == CreditStatus.APPROVED).count();
+        long rejected = requests.stream().filter(r -> r.getStatus() == CreditStatus.REJECTED).count();
+
+        BigDecimal totalApprovedAmount = requests.stream()
+                .filter(r -> r.getStatus() == CreditStatus.APPROVED)
+                .map(CreditRequest::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        double avgDecisionHours = requests.stream()
+                .filter(r -> r.getStatus() != CreditStatus.PENDING && r.getDecidedAt() != null)
+                .mapToLong(r -> Duration.between(r.getCreatedAt(), r.getDecidedAt()).toMinutes())
+                .average()
+                .orElse(0.0) / 60.0;
+
+        double roundedAvg = Math.round(avgDecisionHours * 100.0) / 100.0;
+
+        return new CreditDashboardDTO(total, pending, approved, rejected, totalApprovedAmount, roundedAvg);
+    }
+
+    /**
+     * Construit dynamiquement la spécification JPA selon les filtres non nuls fournis.
+     *
+     * @param status statut optionnel
+     * @param start  date de début optionnelle (incluse)
+     * @param end    date de fin optionnelle (incluse)
+     * @return spécification JPA sans paramètre null envoyé à PostgreSQL
+     */
+    private Specification<CreditRequest> buildSpec(CreditStatus status, LocalDateTime start, LocalDateTime end) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (start != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("createdAt"), start));
+            }
+            if (end != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("createdAt"), end));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     /**
