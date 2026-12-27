@@ -2,11 +2,15 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 
-export const roleGuard = (requiredRole: 'CLIENT' | 'CONSEILLER'): CanActivateFn => {
+type AppRole = 'CLIENT' | 'CONSEILLER';
+
+export const roleGuard = (requiredRoles: AppRole | AppRole[]): CanActivateFn => {
   return () => {
     const authService = inject(AuthService);
     const router = inject(Router);
-    if (authService.hasRole(requiredRole)) {
+    const roles = Array.isArray(requiredRoles) ? requiredRoles : [requiredRoles];
+
+    if (roles.some((role) => authService.hasRole(role))) {
       return true;
     }
     return router.createUrlTree([authService.hasRole('CONSEILLER') ? '/credits-admin' : '/my-credits']);

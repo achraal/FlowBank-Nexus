@@ -67,5 +67,12 @@ services:
 #      - "1025:1025"   # SMTP
 #      - "8025:8025"   # Web UI pour voir les emails reçus
 
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: flowbank-zipkin
+    restart: unless-stopped
+    ports:
+      - "${ZIPKIN_PORT:-9411}:9411"
+
 volumes:
   postgres_data:

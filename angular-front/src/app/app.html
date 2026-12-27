@@ -28,6 +28,9 @@
           <li class="nav-item">
             <a class="nav-link" routerLink="/notifications" routerLinkActive="active">Notifications</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/statements" routerLinkActive="active">Relevés</a>
+          </li>
         }
 
         @if (authService.hasRole('CONSEILLER')) {
@@ -42,6 +45,9 @@
           </li>
           <li class="nav-item">
             <a class="nav-link" routerLink="/accounts" routerLinkActive="active">Comptes</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/statements" routerLinkActive="active">Relevés</a>
           </li>
         }
 

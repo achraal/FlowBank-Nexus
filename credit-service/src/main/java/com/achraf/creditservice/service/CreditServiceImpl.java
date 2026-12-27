@@ -12,8 +12,8 @@ import com.achraf.creditservice.repository.TelegramLinkRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.kafka.core.KafkaTemplate;
 import lombok.RequiredArgsConstructor;
-import org.springaicommunity.mcp.annotation.McpTool;
-import org.springaicommunity.mcp.annotation.McpToolParam;
+//import org.springaicommunity.mcp.annotation.McpTool;
+//import org.springaicommunity.mcp.annotation.McpToolParam;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -67,11 +67,11 @@ public class CreditServiceImpl implements CreditService {
      * @throws IllegalArgumentException si le montant ou la durée sont invalides
      */
     @Override
-    @McpTool(description = "Submit a new credit request for a verified Telegram user after explicit confirmation")
+    //@McpTool(description = "Submit a new credit request for a verified Telegram user after explicit confirmation")
     public CreditRequestResponseDTO submitCreditRequestViaTelegram(
-            @McpToolParam(description = "The Telegram chatId of the user") Long telegramChatId,
-            @McpToolParam(description = "Requested credit amount in MAD") BigDecimal amount,
-            @McpToolParam(description = "Loan duration in months (1 to 360)") Integer durationMonths) {
+            /*@McpToolParam(description = "The Telegram chatId of the user")*/ Long telegramChatId,
+            /*@McpToolParam(description = "Requested credit amount in MAD"*/ BigDecimal amount,
+            /*@McpToolParam(description = "Loan duration in months (1 to 360)")*/ Integer durationMonths) {
         TelegramLink link = telegramLinkRepository.findByTelegramChatId(telegramChatId)
                 .orElseThrow(() -> new TelegramLinkException(
                         "Ce compte Telegram n'est pas encore associé à un compte E-Bank. Veuillez utiliser /link <CODE> depuis votre espace Angular."));
@@ -266,10 +266,10 @@ public class CreditServiceImpl implements CreditService {
      * @throws TelegramLinkException si le compte Telegram n'est pas associé à un client E-Bank
      */
     @Override
-    @McpTool(description = "Get all credit requests and their current status for a verified Telegram user")
+    //@McpTool(description = "Get all credit requests and their current status for a verified Telegram user")
     @Transactional(readOnly = true)
     public List<CreditRequestResponseDTO> getMyCreditRequestsViaTelegram(
-            @McpToolParam(description = "The Telegram chatId of the user") Long telegramChatId) {
+            /*@McpToolParam(description = "The Telegram chatId of the user")*/ Long telegramChatId) {
         TelegramLink link = telegramLinkRepository.findByTelegramChatId(telegramChatId)
                 .orElseThrow(() -> new TelegramLinkException(
                         "Ce compte Telegram n'est pas encore associé à un compte E-Bank. Veuillez utiliser /link <CODE> depuis votre espace Angular."));

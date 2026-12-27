@@ -17,10 +17,17 @@ import org.telegram.telegrambots.meta.api.methods.GetFile;
 import org.telegram.telegrambots.meta.api.methods.send.SendChatAction;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.File;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
+import org.telegram.telegrambots.meta.api.objects.Message;
+import reactor.core.publisher.Flux;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.telegram.telegrambots.meta.api.objects.PhotoSize;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URL;
 import java.util.ArrayList;
@@ -34,6 +41,7 @@ public class TelegramBot extends TelegramLongPollingBot {
 
     private final RestClient restClient = RestClient.create("http://localhost:8084");
     private final EbankAIAgent ebankAIAgent;
+    private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
 
     /**
      * Constructeur du bot Telegram injectant l'agent IA bancaire.
@@ -56,6 +64,21 @@ public class TelegramBot extends TelegramLongPollingBot {
             throw new RuntimeException(e);
         }
     }
+
+    /**
+     * Convertit le Markdown simple généré par le LLM (**gras**, `code`) en HTML valide
+     * pour Telegram, tout en préservant les balises HTML déjà présentes (<b>, <code>, <i>).
+     */
+    private String markdownToTelegramHtml(String text) {
+        if (text == null) return "";
+        // Convertit le Markdown simple en HTML sans écraser les balises HTML existantes
+        return text
+                .replaceAll("<strong>(.*?)</strong>", "<b>$1</b>")
+                .replaceAll("<em>(.*?)</em>", "<i>$1</i>")
+                .replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>")
+                .replaceAll("`([^`]+)`", "<code>$1</code>");
+    }
+
 
     /**
      * Traite les messages entrants (texte et images) depuis Telegram, isole la mémoire
@@ -99,13 +122,108 @@ public class TelegramBot extends TelegramLongPollingBot {
             UserMessage.Builder userMessageBuilder = UserMessage.builder().text(enrichedQuery);
             mediaList.forEach(userMessageBuilder::media);
 
-            sendTypingQuestion(chatId);
-            String answer = ebankAIAgent.chat(new Prompt(userMessageBuilder.build()), "telegram-" + chatId);
-            sendTextMessage(chatId, answer);
+            streamAnswerToTelegram(chatId, new Prompt(userMessageBuilder.build()), "telegram-" + chatId);
         } catch (Exception e) {
+            log.error("Erreur lors du traitement du message Telegram (chatId={}) : {}", chatId, e.getMessage(), e);
             try {
-                sendTextMessage(chatId, "Une erreur est survenue lors du traitement de votre demande.");
+                String msg = e.getMessage() != null && (
+                        e.getMessage().contains("Connection refused") ||
+                                e.getMessage().contains("8084") ||
+                                e.getMessage().contains("503")
+                )
+                        ? "Le service de crédit est temporairement indisponible. Aucune demande n'a été créée. Veuillez réessayer dans quelques instants."
+                        : "Une erreur est survenue lors du traitement de votre demande. Veuillez réessayer plus tard.";
+                sendTextMessage(chatId, msg);
             } catch (TelegramApiException ignored) {
+            }
+        }
+    }
+
+    /**
+     * Envoie un message initial puis le met à jour progressivement (throttling ~900 ms)
+     * au fur et à mesure de la génération des tokens par {@link EbankAIAgent#chatStream}.
+     *
+     * @param chatId         identifiant du chat Telegram destinataire
+     * @param prompt         prompt enrichi avec le contexte utilisateur
+     * @param conversationId identifiant unique de la session mémoire
+     */
+    private void streamAnswerToTelegram(long chatId, Prompt prompt, String conversationId) {
+        try {
+            Message sentMessage = execute(new SendMessage(String.valueOf(chatId), "⏳ Réflexion en cours..."));
+            Integer messageId = sentMessage.getMessageId();
+
+            StringBuilder fullText = new StringBuilder();
+            AtomicLong lastEditTime = new AtomicLong(0);
+            AtomicReference<String> lastSentText = new AtomicReference<>("");
+
+            Flux<String> stream = ebankAIAgent.chatStream(prompt, conversationId);
+
+            stream.doOnNext(chunk -> {
+                        if (chunk == null || chunk.isEmpty()) return;
+                        fullText.append(chunk);
+
+                        long now = System.currentTimeMillis();
+                        // Limite l'appel à EditMessageText à ~1 fois toutes les 900 ms pour éviter le rate-limit Telegram
+                        if (now - lastEditTime.get() > 900) {
+                            String current = fullText.toString().trim();
+                            if (!current.isEmpty() && !current.equals(lastSentText.get())) {
+                                editMessage(chatId, messageId, current + " ▌", false);
+                                lastSentText.set(current);
+                                lastEditTime.set(now);
+                            }
+                        }
+                    })
+                    .doOnComplete(() -> {
+                        String finalText = fullText.toString().trim();
+                        if (finalText.isEmpty()) {
+                            finalText = "Je n'ai pas pu générer de réponse. Veuillez réessayer.";
+                        }
+                        // Telegram limite un message à 4096 caractères
+                        if (finalText.length() > 4096) {
+                            finalText = finalText.substring(0, 4093) + "...";
+                        }
+                        editMessage(chatId, messageId, finalText, true);
+                    })
+                    .doOnError(error -> {
+                        log.error("Erreur streaming Telegram (chatId={}) : {}", chatId, error.getMessage(), error);
+                        String errMsg = error.getMessage() != null && (
+                                error.getMessage().contains("Connection refused") ||
+                                        error.getMessage().contains("8084") ||
+                                        error.getMessage().contains("503")
+                        )
+                                ? "Le service de crédit est temporairement indisponible. Aucune demande n'a été créée. Veuillez réessayer dans quelques instants."
+                                : "Une erreur est survenue lors de la génération de la réponse.";
+                        editMessage(chatId, messageId, errMsg, false);
+                    })
+                    .subscribe();
+        } catch (TelegramApiException e) {
+            log.error("Impossible d'envoyer le message initial Telegram (chatId={})", chatId, e);
+        }
+    }
+
+    /**
+     * Modifie le contenu d'un message Telegram existant sans bloquer le flux en cas d'erreur mineure.
+     *
+     * @param chatId    identifiant du chat
+     * @param messageId identifiant du message à mettre à jour
+     * @param text      nouveau texte à afficher
+     */
+    private void editMessage(long chatId, int messageId, String text, boolean asHtml) {
+        try {
+            EditMessageText edit = new EditMessageText();
+            edit.setChatId(String.valueOf(chatId));
+            edit.setMessageId(messageId);
+            edit.setText(asHtml ? markdownToTelegramHtml(text) : text);
+            if (asHtml) {
+                edit.setParseMode("HTML");
+            }
+            execute(edit);
+        } catch (TelegramApiException e) {
+            if (asHtml) {
+                // Filet de sécurité : si le HTML est invalide, on renvoie en texte brut
+                editMessage(chatId, messageId, text, false);
+            } else {
+                log.debug("Mise à jour du message Telegram ignorée : {}", e.getMessage());
             }
         }
     }

@@ -1,0 +1,106 @@
+<div class="p-3">
+  <h3 class="mb-3">Mes Relevés Mensuels</h3>
+  @if (isStaff()) {
+    <div class="card mb-3">
+      <div class="card-body d-flex flex-wrap align-items-end gap-2">
+        <div>
+          <label class="form-label mb-1">Période (AAAA-MM)</label>
+          <input type="month" class="form-control" [(ngModel)]="period" />
+        </div>
+        <button class="btn btn-primary" (click)="generate()" [disabled]="isGenerating() || !period">
+          @if (isGenerating()) {
+            Génération en cours...
+          } @else {
+            Générer les relevés
+          }
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="alert alert-success">{{ successMessage() }}</div>
+  }
+
+
+  @if (errorMessage()) {
+    <div class="alert alert-warning">{{ errorMessage() }}</div>
+  }
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+      <tr>
+        <th>Période</th>
+        <th>Compte</th>
+        <th>Solde ouverture</th>
+        <th>Total crédits</th>
+        <th>Total débits</th>
+        <th>Solde clôture</th>
+        <th>Opérations</th>
+        <th>Actions</th>
+      </tr>
+      </thead>
+      <tbody>
+        @for (st of statements(); track st.id) {
+          <tr>
+            <td><strong>{{ st.period }}</strong></td>
+            <td>{{ st.accountId }}</td>
+            <td>{{ st.openingBalance | number:'1.2-2' }} MAD</td>
+            <td class="text-success">+{{ st.totalCredit | number:'1.2-2' }} MAD</td>
+            <td class="text-danger">-{{ st.totalDebit | number:'1.2-2' }} MAD</td>
+            <td><strong>{{ st.closingBalance | number:'1.2-2' }} MAD</strong></td>
+            <td>{{ st.operationCount }}</td>
+            <td>
+              <button class="btn btn-sm btn-outline-primary me-2" (click)="selected.set(st)">
+                Détails
+              </button>
+              <button class="btn btn-sm btn-primary" (click)="download(st)">
+                Télécharger PDF
+              </button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="text-center text-muted">Aucun relevé disponible pour le moment.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (selected(); as st) {
+    <div class="card mt-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Opérations du relevé <strong>{{ st.period }}</strong> — Compte {{ st.accountId }}</span>
+        <button class="btn btn-sm btn-outline-secondary" (click)="selected.set(null)">Fermer</button>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead>
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Montant</th>
+            <th>Description</th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (line of st.lines; track line.id) {
+              <tr>
+                <td>{{ line.operationDate | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  <span class="badge" [class.bg-success]="line.type === 'CREDIT'" [class.bg-danger]="line.type === 'DEBIT'">
+                    {{ line.type }}
+                  </span>
+                </td>
+                <td>{{ line.amount | number:'1.2-2' }} MAD</td>
+                <td>{{ line.description }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>

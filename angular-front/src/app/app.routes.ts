@@ -8,8 +8,10 @@ import { MyCredits } from './my-credits/my-credits';
 import { MyProfile } from './my-profile/my-profile';
 import { AnalyticsDashboard } from './analytics-dashboard/analytics-dashboard';
 import {Notifications} from './notifications/notifications';
+import {Statements} from './statements/statements';
 
 export const routes: Routes = [
+  {path: 'statements', component: Statements, canActivate: [roleGuard(['CLIENT', 'CONSEILLER'])]},
   { path: 'notifications', component: Notifications, canActivate: [roleGuard('CLIENT')] },
   { path: 'analytics', component: AnalyticsDashboard, canActivate: [roleGuard('CONSEILLER')] },
   { path: 'profile', component: MyProfile, canActivate: [roleGuard('CLIENT')] },

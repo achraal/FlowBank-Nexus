@@ -1,6 +1,8 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { interval, startWith, switchMap } from 'rxjs';
 import { CreditCreateRequest, CreditRequest, TelegramLinkCode } from '../model/credit.model';
 import { CreditService } from '../services/credit.service';
 
@@ -12,6 +14,7 @@ import { CreditService } from '../services/credit.service';
 })
 export class MyCredits implements OnInit {
   private readonly creditService = inject(CreditService);
+  private readonly destroyRef = inject(DestroyRef);
 
   myCredits = signal<CreditRequest[]>([]);
   lastReference = signal<string | null>(null);
@@ -22,7 +25,22 @@ export class MyCredits implements OnInit {
   form: CreditCreateRequest = { amount: 50000, durationMonths: 24 };
 
   ngOnInit(): void {
-    this.loadMyCredits();
+    // Rafraîchissement automatique toutes les 5 secondes
+    interval(5000)
+      .pipe(
+        startWith(0),
+        switchMap(() => this.creditService.getMyCredits()),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: (data) => {
+          this.myCredits.set(data);
+          this.errorMessage.set(null);
+        },
+        error: (err) => {
+          this.errorMessage.set(err.error?.message || 'Erreur lors du chargement de vos demandes');
+        },
+      });
   }
 
   loadMyCredits(): void {
