@@ -1,0 +1,41 @@
+<div class="p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">
+      Mes Notifications
+      @if (unreadCount() > 0) {
+        <span class="badge bg-danger ms-2">{{ unreadCount() }} non lue(s)</span>
+      }
+    </h3>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="alert alert-warning">{{ errorMessage() }}</div>
+  }
+
+  <div class="list-group">
+    @for (n of notifications(); track n.id) {
+      <div
+        class="list-group-item list-group-item-action"
+        [class.list-group-item-primary]="!n.read"
+        (click)="markAsRead(n)"
+        style="cursor: pointer;"
+      >
+        <div class="d-flex w-100 justify-content-between align-items-center">
+          <h6 class="mb-1">
+            @if (!n.read) {
+              <span class="badge bg-primary me-2">Nouveau</span>
+            }
+            {{ n.title }}
+          </h6>
+          <small class="text-muted">{{ n.createdAt | date:'dd/MM/yyyy HH:mm' }}</small>
+        </div>
+        <p class="mb-1">{{ n.message }}</p>
+        <small class="text-muted">Référence : <strong>{{ n.creditReference }}</strong></small>
+      </div>
+    } @empty {
+      <div class="alert alert-info mb-0">
+        Aucune notification pour le moment. Vous serez averti ici dès qu'un conseiller traitera une de vos demandes de crédit.
+      </div>
+    }
+  </div>
+</div>

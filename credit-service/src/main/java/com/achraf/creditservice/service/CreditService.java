@@ -64,5 +64,13 @@ public interface CreditService {
      * @return statistiques globales et montant total approuvé
      */
     CreditDashboardDTO getDashboard(LocalDateTime startDate, LocalDateTime endDate);
+    /**
+     * Retourne les demandes de crédit du client associé au {@code telegramChatId} vérifié
+     * (exposé comme outil MCP pour le suivi depuis Telegram).
+     *
+     * @param telegramChatId identifiant de conversation Telegram vérifié
+     * @return liste des demandes du client triées par date décroissante
+     */
+    List<CreditRequestResponseDTO> getMyCreditRequestsViaTelegram(Long telegramChatId);
 
 }

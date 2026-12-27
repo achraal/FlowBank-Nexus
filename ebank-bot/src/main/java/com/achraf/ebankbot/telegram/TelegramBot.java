@@ -137,9 +137,16 @@ public class TelegramBot extends TelegramLongPollingBot {
      * @param text   contenu du message à envoyer
      * @throws TelegramApiException si l'envoi échoue auprès de l'API Telegram
      */
-    private void sendTextMessage(long chatId, String text) throws TelegramApiException {
+    public void sendTextMessage(long chatId, String text) throws TelegramApiException {
         SendMessage sendMessage = new SendMessage(String.valueOf(chatId), text);
-        execute(sendMessage);
+        sendMessage.setParseMode("HTML");
+        try {
+            execute(sendMessage);
+        } catch (TelegramApiException e) {
+            // Filet de sécurité : si le LLM génère une balise HTML invalide, on renvoie en texte brut
+            sendMessage.setParseMode(null);
+            execute(sendMessage);
+        }
     }
 
     /**

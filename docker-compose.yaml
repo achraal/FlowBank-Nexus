@@ -59,5 +59,13 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_NUM_PARTITIONS: 3
 
+#  mailpit:
+#    image: axllent/mailpit:latest
+#    container_name: flowbank-mailpit
+#    restart: unless-stopped
+#    ports:
+#      - "1025:1025"   # SMTP
+#      - "8025:8025"   # Web UI pour voir les emails reçus
+
 volumes:
   postgres_data:

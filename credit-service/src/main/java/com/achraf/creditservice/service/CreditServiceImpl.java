@@ -2,6 +2,7 @@ package com.achraf.creditservice.service;
 
 import com.achraf.creditservice.dto.*;
 import com.achraf.creditservice.entities.*;
+import com.achraf.creditservice.events.CreditDecisionEvent;
 import com.achraf.creditservice.exceptions.CreditAlreadyDecidedException;
 import com.achraf.creditservice.exceptions.CreditNotFoundException;
 import com.achraf.creditservice.exceptions.TelegramLinkException;
@@ -9,9 +10,11 @@ import com.achraf.creditservice.mapper.CreditMapper;
 import com.achraf.creditservice.repository.CreditRequestRepository;
 import com.achraf.creditservice.repository.TelegramLinkRepository;
 import jakarta.persistence.criteria.Predicate;
+import org.springframework.kafka.core.KafkaTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springaicommunity.mcp.annotation.McpTool;
 import org.springaicommunity.mcp.annotation.McpToolParam;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -33,6 +36,11 @@ public class CreditServiceImpl implements CreditService {
     private final CreditRequestRepository creditRequestRepository;
     private final TelegramLinkRepository telegramLinkRepository;
     private final CreditMapper creditMapper;
+    private final KafkaTemplate<String, CreditDecisionEvent> kafkaTemplate;
+
+    @Value("${app.kafka.topic.decisions:credit-decisions-events}")
+    private String decisionsTopic;
+
 
     /**
      * Crée une demande de crédit depuis le portail Angular pour le client authentifié.
@@ -138,7 +146,30 @@ public class CreditServiceImpl implements CreditService {
         request.setDecisionReason(dto.decisionReason());
         request.setDecidedAt(LocalDateTime.now());
         request.setDecidedBy(advisorUsername);
-        return creditMapper.toResponseDTO(creditRequestRepository.save(request));
+
+        CreditRequest saved = creditRequestRepository.save(request);
+
+        Long chatId = telegramLinkRepository.findByUserSub(saved.getUserSub())
+                .map(TelegramLink::getTelegramChatId)
+                .orElse(null);
+
+        String eventId = "DECISION-" + saved.getId() + "-" + saved.getStatus().name();
+        CreditDecisionEvent event = new CreditDecisionEvent(
+                eventId,
+                saved.getId(),
+                saved.getReference(),
+                saved.getStatus().name(),
+                saved.getDecisionReason(),
+                saved.getAmount(),
+                saved.getDurationMonths(),
+                saved.getUserSub(),
+                saved.getCustomerEmail(),
+                chatId,
+                saved.getDecidedAt()
+        );
+        kafkaTemplate.send(decisionsTopic, saved.getUserSub(), event);
+
+        return creditMapper.toResponseDTO(saved);
     }
 
     /**
@@ -226,4 +257,27 @@ public class CreditServiceImpl implements CreditService {
                 .build();
         return creditMapper.toResponseDTO(creditRequestRepository.save(entity));
     }
+    /**
+     * Permet au client authentifié via Telegram de consulter le statut de ses propres
+     * demandes de crédit. Exposé comme outil MCP ({@code getMyCreditRequestsViaTelegram}).
+     *
+     * @param telegramChatId identifiant du chat Telegram vérifié
+     * @return liste des demandes appartenant à ce client (référence, montant, durée, statut, motif)
+     * @throws TelegramLinkException si le compte Telegram n'est pas associé à un client E-Bank
+     */
+    @Override
+    @McpTool(description = "Get all credit requests and their current status for a verified Telegram user")
+    @Transactional(readOnly = true)
+    public List<CreditRequestResponseDTO> getMyCreditRequestsViaTelegram(
+            @McpToolParam(description = "The Telegram chatId of the user") Long telegramChatId) {
+        TelegramLink link = telegramLinkRepository.findByTelegramChatId(telegramChatId)
+                .orElseThrow(() -> new TelegramLinkException(
+                        "Ce compte Telegram n'est pas encore associé à un compte E-Bank. Veuillez utiliser /link <CODE> depuis votre espace Angular."));
+
+        return creditRequestRepository.findByUserSubOrderByCreatedAtDesc(link.getUserSub())
+                .stream()
+                .map(creditMapper::toResponseDTO)
+                .toList();
+    }
+
 }
