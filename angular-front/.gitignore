@@ -42,3 +42,9 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Environment & Logs
+.env
+.env.*
+!.env.example
+*.log
