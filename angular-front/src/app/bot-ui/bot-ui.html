@@ -1,26 +1,149 @@
-<div class="p-3">
-  <div class="card-body d-flex gap-2 align-items-center">
-    <input
-      [(ngModel)]="query"
-      (keyup.enter)="askAgentStream()"
-      type="text"
-      class="form-control"
-      placeholder="Posez une question sur les clients ou comptes..."
-    />
-    <button (click)="askAgentStream()" class="btn btn-primary" [disabled]="!query.trim() || loadingService.isLoading()">
-      <i class="bi bi-search"></i>
-    </button>
-    @if (loadingService.isLoading()) {
-      <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Loading...</span>
+<div class="flex flex-col min-h-[calc(100vh-140px)]">
+
+  <!-- Colonne centrale de conversation (~760px) -->
+  <div class="flex-1 w-full max-w-[760px] mx-auto flex flex-col gap-gutter-lg pb-8">
+
+    <!-- En-tête de l'assistant -->
+    <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-border dark:border-dark-border">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-7 h-7 rounded bg-light-ai-accent dark:bg-dark-ai-accent text-light-on-ai-accent dark:text-dark-on-ai-accent inline-flex items-center justify-center shrink-0">
+          <i class="bi bi-stars" aria-hidden="true"></i>
+        </span>
+        <div>
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Assistant IA
+          </h2>
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            Assistant bancaire sécurisé · {{ isAdvisor() ? 'Espace Conseiller' : 'Espace Client' }}
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        @if (loadingService.isLoading()) {
+          <span role="status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-ai-accent/10 dark:bg-dark-ai-accent/15 text-light-ai-accent dark:text-dark-ai-accent font-label text-label-md">
+            <i class="bi bi-arrow-repeat animate-spin" aria-hidden="true"></i>
+            <span>Analyse en cours…</span>
+          </span>
+        }
+        @if (messages().length > 0) {
+          <button
+            type="button"
+            (click)="clearHistory()"
+            title="Effacer l'historique"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-error dark:hover:text-dark-error transition-colors duration-state-change"
+          >
+            <i class="bi bi-trash" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Effacer</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Historique complet de la conversation -->
+    @for (msg of messages(); track $index) {
+      @if (msg.role === 'user') {
+        <!-- Message utilisateur -->
+        <div class="flex justify-end">
+          <div class="max-w-[80%] rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary px-gutter-md py-gutter-sm font-body text-body-md">
+            {{ msg.content }}
+          </div>
+        </div>
+      } @else {
+        <!-- Réponse de l'assistant -->
+        <div class="flex items-start gap-gutter-md">
+          <span class="w-8 h-8 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border text-light-ai-accent dark:text-dark-ai-accent inline-flex items-center justify-center shrink-0 mt-0.5">
+            <i class="bi bi-stars" aria-hidden="true"></i>
+          </span>
+
+          <div class="flex-1 min-w-0 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+            @if (!msg.content && loadingService.isLoading()) {
+              <div class="flex items-center gap-2 font-label text-label-md text-light-ai-accent dark:text-dark-ai-accent">
+                <i class="bi bi-arrow-repeat animate-spin" aria-hidden="true"></i>
+                <span>Consultation de vos données…</span>
+              </div>
+            } @else {
+              <div class="prose prose-sm max-w-none dark:prose-invert">
+                <markdown [data]="msg.content"></markdown>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    } @empty {
+      <!-- État vide -->
+      <div class="py-12 text-center flex flex-col items-center justify-center gap-gutter-md">
+        <span class="w-12 h-12 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border text-light-ai-accent dark:text-dark-ai-accent inline-flex items-center justify-center">
+          <i class="bi bi-stars text-headline-md" aria-hidden="true"></i>
+        </span>
+        <div>
+          <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Comment puis-je vous aider aujourd'hui ?
+          </h3>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mt-1">
+            {{ isAdvisor()
+            ? 'Posez une question sur l’ensemble des clients, comptes, opérations ou demandes de crédit.'
+            : 'Posez une question sur vos comptes, vos opérations ou vos demandes de crédit.' }}
+          </p>
+        </div>
       </div>
     }
   </div>
-  <div class="card-body mt-3">
-    @if (response$ | async; as resp) {
-      @if (resp.type === 'Response') {
-        <markdown [data]="resp.content"></markdown>
-      }
-    }
+
+  <!-- Barre de saisie fixée en bas + suggestions -->
+  <div class="sticky bottom-0 z-20 -mx-gutter-md lg:-mx-gutter-xl bg-light-background dark:bg-dark-background border-t border-light-border dark:border-dark-border px-gutter-md lg:px-gutter-xl py-gutter-md mt-auto">
+    <div class="max-w-[760px] mx-auto w-full flex flex-col gap-gutter-sm">
+
+      <!-- Chips de suggestion adaptées au rôle -->
+      <div class="flex flex-wrap items-center gap-gutter-xs">
+        @if (isAdvisor()) {
+          <button type="button" (click)="query = 'Liste tous les clients'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Liste tous les clients
+          </button>
+          <button type="button" (click)="query = 'Liste tous les comptes bancaires'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Liste tous les comptes bancaires
+          </button>
+          <button type="button" (click)="query = 'Toutes les demandes de crédit'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Toutes les demandes de crédit
+          </button>
+        } @else {
+          <button type="button" (click)="query = 'Quelles sont mes informations personnelles ?'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Mes infos personnelles
+          </button>
+          <button type="button" (click)="query = 'Quels sont mes comptes bancaires ?'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Mes comptes
+          </button>
+          <button type="button" (click)="query = 'Mes 5 dernières opérations'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Mes 5 dernières opérations
+          </button>
+          <button type="button" (click)="query = 'Mes demandes de crédit'" class="px-gutter-sm py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            Mes demandes de crédit
+          </button>
+        }
+      </div>
+
+      <!-- Input + Bouton envoyer -->
+      <div class="flex items-center gap-gutter-sm">
+        <label for="chatInput" class="sr-only">Posez une question</label>
+        <input
+          id="chatInput"
+          [(ngModel)]="query"
+          (keyup.enter)="askAgentStream()"
+          type="text"
+          placeholder="Posez une question sur les clients ou comptes..."
+          class="flex-1 rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+        />
+        <button
+          type="button"
+          (click)="askAgentStream()"
+          [disabled]="!query.trim() || loadingService.isLoading()"
+          aria-label="Envoyer"
+          class="inline-flex items-center justify-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
+        >
+          <i class="bi bi-send" aria-hidden="true"></i>
+          <span class="hidden sm:inline">Envoyer</span>
+        </button>
+      </div>
+    </div>
   </div>
 </div>

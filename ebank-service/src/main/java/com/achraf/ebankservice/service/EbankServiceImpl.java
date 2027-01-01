@@ -78,7 +78,9 @@ public class EbankServiceImpl implements EbankService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<BankAccountResponseDTO> getAccountsByCustomerId(Long customerId) {
+    @McpTool(description = "Get all bank accounts belonging to a specific customerId")
+    public List<BankAccountResponseDTO> getAccountsByCustomerId(
+            @McpToolParam(description = "The customer id") Long customerId) {
         return accountRepository.findByCustomerIdOrderByCreatedAtAsc(customerId)
                 .stream()
                 .map(accountMapper::toResponseDTO)
@@ -211,12 +213,15 @@ public class EbankServiceImpl implements EbankService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<OperationResponseDTO> getOperationsByAccountId(String accountId) {
+    @McpTool(description = "Get the operation history of a bank account by accountId")
+    public List<OperationResponseDTO> getOperationsByAccountId(
+            @McpToolParam(description = "The bank account id") String accountId) {
         return accountOperationRepository.findByBankAccountIdOrderByOperationDateDesc(accountId)
                 .stream()
                 .map(accountMapper::toOperationResponseDTO)
                 .toList();
     }
+
     /**
      * Vérifie que le compte appartient bien au client authentifié (via /customers/me)
      * avant de retourner son historique d'opérations.

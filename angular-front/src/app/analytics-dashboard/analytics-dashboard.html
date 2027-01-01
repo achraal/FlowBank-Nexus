@@ -1,109 +1,288 @@
-<div class="p-3">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">Analyse Temps Réel des Opérations (Kafka Streams)</h3>
-    @if (lastUpdated(); as updated) {
-      <span class="badge bg-success">
-        <i class="bi bi-broadcast me-1"></i>
-        Actualisé à {{ updated | date:'HH:mm:ss' }} (auto 3s)
-      </span>
-    }
-  </div>
+<main class="flex-1 p-gutter-md lg:p-gutter-xl max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg pb-16">
 
+  <!-- En-tête / Barre Live -->
+  <section aria-label="En-tête d'analyse" class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+    <div>
+      <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+        Tableau de bord — Analytics Kafka Streams
+      </h1>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Vue consolidée hebdomadaire et supervision temps réel des opérations.
+      </p>
+    </div>
+
+    @if (lastUpdated(); as updated) {
+      <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border self-start md:self-auto">
+        <span class="w-2 h-2 rounded-full bg-light-success dark:bg-dark-success" aria-hidden="true"></span>
+        <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">En direct</span>
+        <span class="text-light-border dark:text-dark-border" aria-hidden="true">|</span>
+        <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
+          Mis à jour à {{ updated | date:'HH:mm:ss' }}
+        </span>
+      </div>
+    }
+  </section>
+
+  <!-- Alerte d'erreur -->
   @if (errorMessage()) {
-    <div class="alert alert-warning">{{ errorMessage() }}</div>
+    <div role="alert" class="rounded bg-light-warning-tint dark:bg-dark-warning-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-warning-tint dark:text-dark-on-warning-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-warning-tint dark:text-dark-on-warning-tint">
+        {{ errorMessage() }}
+      </p>
+    </div>
   }
 
-  <!-- Cartes globales -->
-  <div class="row g-3 mb-4">
-    <div class="col-md-4">
-      <div class="card text-center border-primary">
-        <div class="card-body">
-          <h6 class="text-muted">Total Opérations</h6>
-          <h3>{{ getTotalOperations() }}</h3>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card text-center border-success">
-        <div class="card-body">
-          <h6 class="text-muted">Total Crédits</h6>
-          <h3 class="text-success">{{ getTotalCredit() | currency:'MAD':'symbol':'1.2-2' }}</h3>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card text-center border-danger">
-        <div class="card-body">
-          <h6 class="text-muted">Total Débits</h6>
-          <h3 class="text-danger">{{ getTotalDebit() | currency:'MAD':'symbol':'1.2-2' }}</h3>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- Bento Grid Row 1 : Dominant Balance Card (8 cols) + Supporting KPIs (4 cols) -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
 
-  <!-- Graphique Temps Réel style Trading -->
-  <div class="card mb-4 shadow-sm">
-    <div class="card-header bg-dark text-light d-flex justify-content-between align-items-center">
-      <strong>Flux Temps Réel — Crédits / Débits / Flux Net</strong>
-      <span class="small text-secondary">Live (20 derniers points)</span>
-    </div>
-    <div class="card-body" style="height: 320px;">
-      <canvas #tradingChart></canvas>
-    </div>
-  </div>
+    <!-- Dominant Balance Card -->
+    <article class="lg:col-span-8 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col justify-between">
+      <header class="flex flex-col sm:flex-row sm:items-start justify-between gap-gutter-md mb-gutter-lg">
+        <div>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Solde total consolidé (semaine)
+          </p>
+          <p class="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
+            {{ getNetFlow() | currency:'MAD':'symbol':'1.2-2' }}
+          </p>
+        </div>
+        <span
+          class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-md tabular-nums self-start"
+          [class.bg-light-success-tint]="getNetFlow() >= 0"
+          [class.dark:bg-dark-success-tint]="getNetFlow() >= 0"
+          [class.text-light-on-success-tint]="getNetFlow() >= 0"
+          [class.dark:text-dark-on-success-tint]="getNetFlow() >= 0"
+          [class.bg-light-error-tint]="getNetFlow() < 0"
+          [class.dark:bg-dark-error-tint]="getNetFlow() < 0"
+          [class.text-light-on-error-tint]="getNetFlow() < 0"
+          [class.dark:text-dark-on-error-tint]="getNetFlow() < 0"
+        >
+          <i [class]="getNetFlow() >= 0 ? 'bi bi-arrow-down-left' : 'bi bi-arrow-up-right'" aria-hidden="true"></i>
+          <span>{{ getNetFlow() >= 0 ? '+' : '' }}{{ getNetFlow() | currency:'MAD':'symbol':'1.2-2' }} (7 j)</span>
+        </span>
+      </header>
 
+      <div class="w-full h-64">
+        <canvas #balanceChart aria-label="Évolution du solde consolidé"></canvas>
+      </div>
+    </article>
+
+    <!-- Supporting KPI Cards (3 stacked cards) -->
+    <div class="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-gutter-md">
+      <!-- Total crédits -->
+      <article class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col justify-between">
+        <header class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+          <h2 class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Total crédits</h2>
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint">
+            <i class="bi bi-arrow-down-left" aria-hidden="true"></i>
+          </span>
+        </header>
+        <p class="font-headline text-headline-lg text-light-success dark:text-dark-success tabular-nums">
+          + {{ getTotalCredit() | currency:'MAD':'symbol':'1.2-2' }}
+        </p>
+      </article>
+
+      <!-- Total débits -->
+      <article class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col justify-between">
+        <header class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+          <h2 class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Total débits</h2>
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint">
+            <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+          </span>
+        </header>
+        <p class="font-headline text-headline-lg text-light-error dark:text-dark-error tabular-nums">
+          − {{ getTotalDebit() | currency:'MAD':'symbol':'1.2-2' }}
+        </p>
+      </article>
+
+      <!-- Nombre d'opérations -->
+      <article class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col justify-between">
+        <header class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+          <h2 class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Nombre d'opérations</h2>
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+          </span>
+        </header>
+        <p class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          {{ getTotalOperations() }}
+        </p>
+      </article>
+    </div>
+
+  </section>
+
+  <!-- Bento Grid Row 2 : Grouped Bar Chart (6 cols) + Flux Temps Réel Trading (6 cols) -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-stretch">
+
+    <!-- Grouped Bar Chart: Crédits vs débits -->
+    <article class="lg:col-span-6 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col">
+      <header class="flex items-center justify-between gap-gutter-md mb-gutter-md">
+        <div>
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Crédits vs débits</h2>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Flux comparés par compte (survoler pour l'ID complet)</p>
+        </div>
+        <div class="flex items-center gap-gutter-md">
+          <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            <span class="w-2.5 h-2.5 rounded-sm bg-light-success dark:bg-dark-success"></span>
+            <span>Crédits</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            <span class="w-2.5 h-2.5 rounded-sm bg-light-error dark:bg-dark-error"></span>
+            <span>Débits</span>
+          </span>
+        </div>
+      </header>
+      <div class="w-full h-72 flex-1">
+        <canvas #cashflowChart aria-label="Graphique crédits vs débits"></canvas>
+      </div>
+    </article>
+
+    <!-- Flux Temps Réel (style Trading) -->
+    <article class="lg:col-span-6 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border overflow-hidden flex flex-col">
+      <header class="px-gutter-lg py-gutter-md border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-md">
+        <div>
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Flux Temps Réel — Kafka Streams</h2>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Crédits / Débits / Flux Net (20 derniers points)</p>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md">
+          <span class="w-1.5 h-1.5 rounded-full bg-light-success dark:bg-dark-success animate-pulse" aria-hidden="true"></span>
+          <span>Live</span>
+        </span>
+      </header>
+      <div class="p-gutter-lg w-full h-72 flex-1">
+        <canvas #tradingChart aria-label="Flux temps réel Kafka Streams"></canvas>
+      </div>
+    </article>
+
+  </section>
 
   <!-- Tableau par compte -->
-  <table class="table table-striped table-hover align-middle">
-    <thead>
-    <tr>
-      <th>ID Compte</th>
-      <th>Nb Opérations</th>
-      <th>Total Crédits</th>
-      <th>Total Débits</th>
-      <th>Flux Net</th>
-      <th>Fenêtre 5 min</th>
-    </tr>
-    </thead>
-    <tbody>
-      @for (s of stats(); track s.accountId) {
-        <tr>
-          <td><strong>{{ s.accountId }}</strong></td>
-          <td>{{ s.operationCount }}</td>
-          <td class="text-success">{{ s.totalCredit | currency:'MAD':'symbol':'1.2-2' }}</td>
-          <td class="text-danger">{{ s.totalDebit | currency:'MAD':'symbol':'1.2-2' }}</td>
-          <td [class.text-success]="s.netFlow >= 0" [class.text-danger]="s.netFlow < 0">
-            <strong>{{ s.netFlow | currency:'MAD':'symbol':'1.2-2' }}</strong>
-          </td>
-          <td>
-            <button class="btn btn-sm btn-outline-info" (click)="viewWindow(s.accountId)">
-              Voir fenêtre
-            </button>
-          </td>
-        </tr>
-      } @empty {
-        <tr>
-          <td colspan="6" class="text-center text-muted">
-            Aucune opération traitée par Kafka Streams pour le moment. Enregistrez un débit ou crédit depuis la page Comptes.
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
-
-  <!-- Détail de la fenêtre glissante -->
-  @if (selectedWindow(); as win) {
-    <div class="card mt-3 border-info">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <strong>Fenêtre récente — Compte {{ win.accountId }}</strong>
-        <button class="btn btn-sm btn-close" (click)="selectedWindow.set(null)"></button>
-      </div>
-      <div class="card-body row text-center">
-        <div class="col-md-3"><strong>Opérations :</strong> {{ win.operationCount }}</div>
-        <div class="col-md-3 text-success"><strong>Crédits :</strong> {{ win.totalCredit | currency:'MAD':'symbol':'1.2-2' }}</div>
-        <div class="col-md-3 text-danger"><strong>Débits :</strong> {{ win.totalDebit | currency:'MAD':'symbol':'1.2-2' }}</div>
-        <div class="col-md-3"><strong>Flux net :</strong> {{ win.netFlow | currency:'MAD':'symbol':'1.2-2' }}</div>
-      </div>
+  <section class="w-full rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-hidden">
+    <div class="px-gutter-lg py-gutter-md border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-sm">
+      <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+        Statistiques agrégées par compte
+      </h2>
+      <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
+        {{ stats().length }} compte(s)
+      </span>
     </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full table-auto text-left border-collapse">
+        <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+        <tr>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID Compte</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-center">Nb Opérations</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Total Crédits</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Total Débits</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Flux Net</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Fenêtre 5 min</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-light-border dark:divide-dark-border">
+          @for (s of stats(); track s.accountId) {
+            <tr
+              class="hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+              [class.bg-light-surface-secondary]="selectedWindow()?.accountId === s.accountId"
+              [class.dark:bg-dark-surface-secondary]="selectedWindow()?.accountId === s.accountId"
+            >
+              <td class="px-3 py-3 align-middle whitespace-nowrap">
+                <span class="inline-flex items-center font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded">
+                  {{ s.accountId }}
+                </span>
+              </td>
+              <td class="px-3 py-3 align-middle text-center tabular-nums font-body text-body-md">
+                {{ s.operationCount }}
+              </td>
+              <td class="px-3 py-3 align-middle text-right font-body text-body-md font-medium text-light-success dark:text-dark-success tabular-nums whitespace-nowrap">
+                {{ s.totalCredit | currency:'MAD':'symbol':'1.2-2' }}
+              </td>
+              <td class="px-3 py-3 align-middle text-right font-body text-body-md font-medium text-light-error dark:text-dark-error tabular-nums whitespace-nowrap">
+                {{ s.totalDebit | currency:'MAD':'symbol':'1.2-2' }}
+              </td>
+              <td
+                class="px-3 py-3 align-middle text-right font-body text-body-md font-semibold tabular-nums whitespace-nowrap"
+                [class.text-light-success]="s.netFlow >= 0"
+                [class.dark:text-dark-success]="s.netFlow >= 0"
+                [class.text-light-error]="s.netFlow < 0"
+                [class.dark:text-dark-error]="s.netFlow < 0"
+              >
+                {{ s.netFlow | currency:'MAD':'symbol':'1.2-2' }}
+              </td>
+              <td class="px-3 py-3 align-middle text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  (click)="viewWindow(s.accountId)"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label-md hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+                >
+                  <i class="bi bi-clock-history" aria-hidden="true"></i>
+                  <span>Voir fenêtre</span>
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                Aucune opération traitée par Kafka Streams pour le moment. Enregistrez un débit ou crédit depuis la page Comptes.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Détail de la fenêtre glissante (5 min) -->
+  @if (selectedWindow(); as win) {
+    <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-primary/30 dark:border-dark-primary/40 overflow-hidden">
+      <header class="px-gutter-lg py-gutter-md bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <i class="bi bi-clock-history text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+          <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Fenêtre récente (5 min) — Compte
+          </h3>
+          <span class="font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface px-2 py-0.5 rounded">
+            {{ win.accountId }}
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="selectedWindow.set(null)"
+          aria-label="Fermer la fenêtre"
+          class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+        >
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="p-gutter-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md text-center">
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">Opérations</p>
+          <p class="font-headline text-headline-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">{{ win.operationCount }}</p>
+        </div>
+        <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md text-center">
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">Crédits</p>
+          <p class="font-headline text-headline-md font-semibold text-light-success dark:text-dark-success tabular-nums">{{ win.totalCredit | currency:'MAD':'symbol':'1.2-2' }}</p>
+        </div>
+        <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md text-center">
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">Débits</p>
+          <p class="font-headline text-headline-md font-semibold text-light-error dark:text-dark-error tabular-nums">{{ win.totalDebit | currency:'MAD':'symbol':'1.2-2' }}</p>
+        </div>
+        <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md text-center">
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">Flux net</p>
+          <p
+            class="font-headline text-headline-md font-semibold tabular-nums"
+            [class.text-light-success]="win.netFlow >= 0"
+            [class.dark:text-dark-success]="win.netFlow >= 0"
+            [class.text-light-error]="win.netFlow < 0"
+            [class.dark:text-dark-error]="win.netFlow < 0"
+          >
+            {{ win.netFlow | currency:'MAD':'symbol':'1.2-2' }}
+          </p>
+        </div>
+      </div>
+    </section>
   }
-</div>
+
+</main>

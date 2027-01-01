@@ -156,7 +156,7 @@ public class TelegramBot extends TelegramLongPollingBot {
             AtomicLong lastEditTime = new AtomicLong(0);
             AtomicReference<String> lastSentText = new AtomicReference<>("");
 
-            Flux<String> stream = ebankAIAgent.chatStream(prompt, conversationId);
+            Flux<String> stream = ebankAIAgent.chatStream(prompt, conversationId, "CLIENT", "");
 
             stream.doOnNext(chunk -> {
                         if (chunk == null || chunk.isEmpty()) return;

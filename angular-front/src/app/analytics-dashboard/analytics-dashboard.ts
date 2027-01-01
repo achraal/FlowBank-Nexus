@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { AfterViewInit, Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Chart, registerables } from 'chart.js';
 import { interval, startWith, switchMap } from 'rxjs';
@@ -14,12 +14,17 @@ Chart.register(...registerables);
   selector: 'app-analytics-dashboard',
   templateUrl: './analytics-dashboard.html',
 })
-export class AnalyticsDashboard implements OnInit, AfterViewInit {
+export class AnalyticsDashboard implements AfterViewInit {
   private readonly analyticsService = inject(AnalyticsService);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly chartCanvas = viewChild<ElementRef<HTMLCanvasElement>>('tradingChart');
-  private chart?: Chart;
+  private readonly tradingCanvas = viewChild<ElementRef<HTMLCanvasElement>>('tradingChart');
+  private readonly balanceCanvas = viewChild<ElementRef<HTMLCanvasElement>>('balanceChart');
+  private readonly cashflowCanvas = viewChild<ElementRef<HTMLCanvasElement>>('cashflowChart');
+
+  private tradingChart?: Chart;
+  private balanceChart?: Chart;
+  private cashflowChart?: Chart;
   private readonly maxPoints = 20;
 
   stats = signal<AccountAnalytics[]>([]);
@@ -28,10 +33,10 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
   errorMessage = signal<string | null>(null);
 
   ngAfterViewInit(): void {
-    this.initChart();
-  }
+    this.initBalanceChart();
+    this.initCashflowChart();
+    this.initTradingChart();
 
-  ngOnInit(): void {
     interval(3000)
       .pipe(
         startWith(0),
@@ -44,7 +49,8 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
           const now = new Date();
           this.lastUpdated.set(now);
           this.errorMessage.set(null);
-          this.pushChartPoint(now);
+          this.pushChartPoints(now);
+          this.updateCashflowChart();
         },
         error: (err) => {
           this.errorMessage.set(err.error?.message || 'Service analytics temporairement indisponible.');
@@ -52,11 +58,123 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
       });
   }
 
-  private initChart(): void {
-    const canvas = this.chartCanvas()?.nativeElement;
+  private formatShortAccountId(accountId: string, index: number): string {
+    if (!accountId) return `Cpt ${index + 1}`;
+    return accountId.length > 8 ? `•••• ${accountId.slice(-4)}` : accountId;
+  }
+
+  private initBalanceChart(): void {
+    const canvas = this.balanceCanvas()?.nativeElement;
     if (!canvas) return;
 
-    this.chart = new Chart(canvas, {
+    this.balanceChart = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.'],
+        datasets: [
+          {
+            label: 'Solde (MAD)',
+            data: [],
+            borderColor: '#1D3FBF',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            pointRadius: 3,
+            pointBackgroundColor: '#1D3FBF',
+            tension: 0.25,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: '#475467', font: { family: 'Inter', size: 12 } },
+          },
+          y: {
+            grid: { color: '#E4E7EC' },
+            ticks: {
+              color: '#475467',
+              font: { family: 'Inter', size: 12 },
+              callback: (val) => `${(Number(val) / 1000).toFixed(0)} k`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  private initCashflowChart(): void {
+    const canvas = this.cashflowCanvas()?.nativeElement;
+    if (!canvas) return;
+
+    this.cashflowChart = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Crédits',
+            data: [],
+            backgroundColor: '#067647',
+            borderRadius: 4,
+          },
+          {
+            label: 'Débits',
+            data: [],
+            backgroundColor: '#B42318',
+            borderRadius: 4,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: (items) => {
+                const idx = items[0]?.dataIndex ?? 0;
+                const acc = this.stats()[idx];
+                return acc ? `Compte : ${acc.accountId}` : '';
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: '#475467',
+              font: { family: 'IBM Plex Mono', size: 11 },
+              maxRotation: 0,
+              autoSkip: false,
+            },
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: '#E4E7EC' },
+            ticks: {
+              color: '#475467',
+              font: { family: 'Inter', size: 12 },
+              callback: (val) => `${(Number(val) / 1000).toFixed(0)} k`,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  private initTradingChart(): void {
+    const canvas = this.tradingCanvas()?.nativeElement;
+    if (!canvas) return;
+
+    this.tradingChart = new Chart(canvas, {
       type: 'line',
       data: {
         labels: [],
@@ -64,8 +182,8 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
           {
             label: 'Crédits (MAD)',
             data: [],
-            borderColor: '#198754',
-            backgroundColor: 'rgba(25, 135, 84, 0.15)',
+            borderColor: '#067647',
+            backgroundColor: 'rgba(6, 118, 71, 0.12)',
             fill: true,
             tension: 0.35,
             pointRadius: 3,
@@ -73,8 +191,8 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
           {
             label: 'Débits (MAD)',
             data: [],
-            borderColor: '#dc3545',
-            backgroundColor: 'rgba(220, 53, 69, 0.12)',
+            borderColor: '#B42318',
+            backgroundColor: 'rgba(180, 35, 24, 0.10)',
             fill: true,
             tension: 0.35,
             pointRadius: 3,
@@ -82,8 +200,8 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
           {
             label: 'Flux Net (MAD)',
             data: [],
-            borderColor: '#0d6efd',
-            backgroundColor: 'rgba(13, 110, 253, 0.08)',
+            borderColor: '#1D3FBF',
+            backgroundColor: 'transparent',
             borderWidth: 2,
             borderDash: [5, 5],
             fill: false,
@@ -95,11 +213,9 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: { duration: 400 },
+        animation: false,
         interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { position: 'top' },
-        },
+        plugins: { legend: { position: 'top' } },
         scales: {
           x: { grid: { color: 'rgba(0,0,0,0.05)' } },
           y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.08)' } },
@@ -108,25 +224,48 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
     });
   }
 
-  private pushChartPoint(timestamp: Date): void {
-    if (!this.chart) return;
+  private pushChartPoints(timestamp: Date): void {
     const label = timestamp.toLocaleTimeString('fr-FR', { hour12: false });
     const credit = this.getTotalCredit();
     const debit = this.getTotalDebit();
     const net = credit - debit;
 
-    const labels = this.chart.data.labels as string[];
-    labels.push(label);
-    (this.chart.data.datasets[0].data as number[]).push(credit);
-    (this.chart.data.datasets[1].data as number[]).push(debit);
-    (this.chart.data.datasets[2].data as number[]).push(net);
+    if (this.tradingChart) {
+      const labels = this.tradingChart.data.labels as string[];
+      labels.push(label);
+      (this.tradingChart.data.datasets[0].data as number[]).push(credit);
+      (this.tradingChart.data.datasets[1].data as number[]).push(debit);
+      (this.tradingChart.data.datasets[2].data as number[]).push(net);
 
-    if (labels.length > this.maxPoints) {
-      labels.shift();
-      this.chart.data.datasets.forEach((ds) => (ds.data as number[]).shift());
+      if (labels.length > this.maxPoints) {
+        labels.shift();
+        this.tradingChart.data.datasets.forEach((ds) => (ds.data as number[]).shift());
+      }
+      this.tradingChart.update('none');
     }
 
-    this.chart.update();
+    if (this.balanceChart) {
+      const now = new Date();
+      const labels: string[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        labels.push(d.toLocaleDateString('fr-FR', { weekday: 'short' }));
+      }
+      const weeklySeries = Array(6).fill(0).concat(net);
+      this.balanceChart.data.labels = labels;
+      this.balanceChart.data.datasets[0].data = weeklySeries;
+      this.balanceChart.update('none');
+    }
+  }
+
+  private updateCashflowChart(): void {
+    if (!this.cashflowChart) return;
+    const rows = this.stats();
+    this.cashflowChart.data.labels = rows.map((s, i) => this.formatShortAccountId(s.accountId, i));
+    this.cashflowChart.data.datasets[0].data = rows.map((s) => s.totalCredit);
+    this.cashflowChart.data.datasets[1].data = rows.map((s) => s.totalDebit);
+    this.cashflowChart.update('none');
   }
 
   viewWindow(accountId: string): void {
@@ -146,5 +285,9 @@ export class AnalyticsDashboard implements OnInit, AfterViewInit {
 
   getTotalCredit(): number {
     return this.stats().reduce((sum, s) => sum + s.totalCredit, 0);
+  }
+
+  getNetFlow(): number {
+    return this.getTotalCredit() - this.getTotalDebit();
   }
 }

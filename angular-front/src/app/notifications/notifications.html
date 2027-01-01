@@ -1,41 +1,93 @@
-<div class="p-3">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">
-      Mes Notifications
-      @if (unreadCount() > 0) {
-        <span class="badge bg-danger ms-2">{{ unreadCount() }} non lue(s)</span>
-      }
-    </h3>
+<div class="max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg pb-16">
+
+  <!-- En-tête de section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div class="flex items-center gap-gutter-sm flex-wrap">
+      <div>
+        <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface flex items-center gap-gutter-sm flex-wrap">
+          <span>Mes Notifications</span>
+          @if (unreadCount() > 0) {
+            <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint font-label text-label-md tabular-nums">
+              {{ unreadCount() }} non lue(s)
+            </span>
+          }
+        </h2>
+        <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          Cliquez sur une notification pour la marquer comme lue.
+        </p>
+      </div>
+    </div>
   </div>
 
+  <!-- Alerte d'erreur -->
   @if (errorMessage()) {
-    <div class="alert alert-warning">{{ errorMessage() }}</div>
+    <div role="alert" class="rounded bg-light-warning-tint dark:bg-dark-warning-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-warning-tint dark:text-dark-on-warning-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-warning-tint dark:text-dark-on-warning-tint">
+        {{ errorMessage() }}
+      </p>
+    </div>
   }
 
-  <div class="list-group">
+  <!-- Liste des notifications -->
+  <section class="flex flex-col gap-gutter-sm">
     @for (n of notifications(); track n.id) {
-      <div
-        class="list-group-item list-group-item-action"
-        [class.list-group-item-primary]="!n.read"
+      <article
         (click)="markAsRead(n)"
-        style="cursor: pointer;"
+        class="rounded-md border p-gutter-lg cursor-pointer transition-colors duration-state-change hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary flex flex-col gap-gutter-sm"
+        [class.bg-light-primary/5]="!n.read"
+        [class.dark:bg-dark-primary/10]="!n.read"
+        [class.border-light-primary/30]="!n.read"
+        [class.dark:border-dark-primary/40]="!n.read"
+        [class.bg-light-surface]="n.read"
+        [class.dark:bg-dark-surface]="n.read"
+        [class.border-light-border]="n.read"
+        [class.dark:border-dark-border]="n.read"
       >
-        <div class="d-flex w-100 justify-content-between align-items-center">
-          <h6 class="mb-1">
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm flex-wrap">
             @if (!n.read) {
-              <span class="badge bg-primary me-2">Nouveau</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md">
+                <i class="bi bi-circle-fill text-[6px]" aria-hidden="true"></i>
+                <span>Nouveau</span>
+              </span>
+            } @else {
+              <i class="bi bi-check2-all text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true"></i>
             }
-            {{ n.title }}
-          </h6>
-          <small class="text-muted">{{ n.createdAt | date:'dd/MM/yyyy HH:mm' }}</small>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+              {{ n.title }}
+            </h3>
+          </div>
+
+          <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+            {{ n.createdAt | date:'dd/MM/yyyy HH:mm' }}
+          </span>
+        </header>
+
+        <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          {{ n.message }}
+        </p>
+
+        <div class="flex items-center gap-gutter-xs pt-1 border-t border-light-border dark:border-dark-border">
+          <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            Référence :
+          </span>
+          <span class="inline-flex items-center gap-1 font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded tracking-wide">
+            <i class="bi bi-hash text-on-sidebar text-[10px]" aria-hidden="true"></i>
+            <span>{{ n.creditReference }}</span>
+          </span>
         </div>
-        <p class="mb-1">{{ n.message }}</p>
-        <small class="text-muted">Référence : <strong>{{ n.creditReference }}</strong></small>
-      </div>
+      </article>
     } @empty {
-      <div class="alert alert-info mb-0">
-        Aucune notification pour le moment. Vous serez averti ici dès qu'un conseiller traitera une de vos demandes de crédit.
+      <div class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-xl text-center">
+        <i class="bi bi-bell-slash text-2xl text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true"></i>
+        <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-2">
+          Aucune notification pour le moment
+        </p>
+        <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mt-1">
+          Vous serez averti ici dès qu'un conseiller traitera une de vos demandes de crédit.
+        </p>
       </div>
     }
-  </div>
+  </section>
 </div>

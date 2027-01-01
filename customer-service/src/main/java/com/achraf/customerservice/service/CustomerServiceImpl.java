@@ -123,7 +123,9 @@ public class CustomerServiceImpl implements CustomerService {
      */
     @Override
     @Transactional(readOnly = true)
-    public CustomerResponseDTO getCustomerByEmail(String email) {
+    @McpTool(description = "Get a customer's profile information by email")
+    public CustomerResponseDTO getCustomerByEmail(
+            @McpToolParam(description = "The customer email") String email) {
         Customer customer = customerRepository.findByEmail(email)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with email: " + email));
         return customerMapper.toResponseDTO(customer);

@@ -41,6 +41,12 @@ export class AuthService {
     return this.roles().includes(role) || this.roles().includes(`ROLE_${role}`);
   }
 
+  getUserId(): string {
+    return this.keycloak.tokenParsed?.sub
+      ?? this.keycloak.tokenParsed?.['preferred_username']
+      ?? 'anonymous';
+  }
+
   logout(): void {
     this.keycloak.logout({ redirectUri: window.location.origin });
   }
