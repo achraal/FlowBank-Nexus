@@ -22,7 +22,6 @@ target/
 ### Environment & Secrets ###
 .env
 .env.*
-!.env.example
 
 ### Logs & OS ###
 *.log
