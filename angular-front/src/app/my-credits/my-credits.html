@@ -1,0 +1,361 @@
+<div class="max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg pb-16">
+
+  <!-- En-tête de section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+        Mes crédits
+      </h2>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Déposez une nouvelle demande, associez Telegram ou suivez l'avancement de vos dossiers.
+      </p>
+    </div>
+  </div>
+
+  <!-- Alertes -->
+  @if (errorMessage()) {
+    <div role="alert" class="rounded bg-light-error-tint dark:bg-dark-error-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-error-tint dark:text-dark-on-error-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-error-tint dark:text-dark-on-error-tint">
+        {{ errorMessage() }}
+      </p>
+    </div>
+  }
+
+  @if (lastReference()) {
+    <div role="status" class="rounded bg-light-success-tint dark:bg-dark-success-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-check-circle-fill text-light-on-success-tint dark:text-dark-on-success-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-success-tint dark:text-dark-on-success-tint">
+        Demande enregistrée avec succès ! Référence :
+        <span class="font-mono text-mono-md font-semibold">{{ lastReference() }}</span>
+        (Statut : En attente).
+      </p>
+    </div>
+  }
+
+  <!-- Formulaire & Association Telegram -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md">
+
+    <!-- Formulaire Demande de Crédit -->
+    <section class="lg:col-span-7 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col justify-between gap-gutter-md">
+      <div>
+        <div class="flex items-center gap-gutter-sm mb-1">
+          <i class="bi bi-plus-circle text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+          <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Nouvelle demande de crédit
+          </h3>
+        </div>
+        <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          Renseignez le montant et la durée souhaités pour soumettre votre dossier.
+        </p>
+      </div>
+
+      <form (ngSubmit)="submitCredit()" class="grid grid-cols-1 sm:grid-cols-12 gap-gutter-md items-end">
+        <div class="sm:col-span-5">
+          <label for="amount" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Montant (MAD)
+          </label>
+          <input
+            id="amount"
+            [(ngModel)]="form.amount"
+            name="amount"
+            type="number"
+            min="1"
+            step="100"
+            required
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          />
+        </div>
+
+        <div class="sm:col-span-4">
+          <label for="durationMonths" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Durée (mois)
+          </label>
+          <input
+            id="durationMonths"
+            [(ngModel)]="form.durationMonths"
+            name="durationMonths"
+            type="number"
+            min="1"
+            max="360"
+            required
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          />
+        </div>
+
+        <div class="sm:col-span-3">
+          <button
+            type="submit"
+            class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+          >
+            <i class="bi bi-send" aria-hidden="true"></i>
+            <span>Déposer</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Association Telegram -->
+    <section class="lg:col-span-5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col justify-between gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <div>
+          <div class="flex items-center gap-gutter-sm mb-1">
+            <i class="bi bi-telegram text-light-ai-accent dark:text-dark-ai-accent" aria-hidden="true"></i>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+              Associer Telegram
+            </h3>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            Recevez vos notifications et suivez vos crédits via le bot.
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="generateTelegramCode()"
+          class="shrink-0 inline-flex items-center gap-1.5 px-gutter-md py-gutter-sm rounded border border-light-border dark:border-dark-border bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+        >
+          <i class="bi bi-key" aria-hidden="true"></i>
+          <span>Générer</span>
+        </button>
+      </div>
+
+      @if (telegramLink(); as link) {
+        <div class="rounded bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-border dark:border-dark-border p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Code généré</span>
+            <span class="font-mono text-mono-md px-2 py-0.5 rounded bg-sidebar text-on-sidebar-active tracking-wider">
+              {{ link.linkingCode }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Expire le</span>
+            <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              {{ link.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between gap-gutter-sm pt-1 border-t border-light-border dark:border-dark-border">
+            <code class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
+              /link {{ link.linkingCode }}
+            </code>
+            <button
+              type="button"
+              (click)="copyCommand(link.linkingCode)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+            >
+              <i class="bi" [class.bi-check2]="copied()" [class.bi-copy]="!copied()" aria-hidden="true"></i>
+              <span>{{ copied() ? 'Copié !' : 'Copier' }}</span>
+            </button>
+          </div>
+
+          <a
+            [href]="'https://t.me/EMSIAIBot?start=' + link.linkingCode"
+            target="_blank"
+            rel="noopener"
+            class="mt-1 inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+          >
+            <i class="bi bi-telegram" aria-hidden="true"></i>
+            <span>Ouvrir Telegram</span>
+          </a>
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Liste des demandes de crédit (Cartes + Timeline FlowBank-Nexus) -->
+  <section class="flex flex-col gap-gutter-md">
+    <div class="flex items-center justify-between">
+      <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+        Historique des demandes
+      </h3>
+      <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
+        {{ myCredits().length }} dossier(s)
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 gap-gutter-md">
+      @for (c of myCredits(); track c.id) {
+        <article class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col gap-gutter-md">
+
+          <!-- En-tête de la carte -->
+          <!-- En-tête de la carte -->
+          <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm border-b border-light-border dark:border-dark-border pb-gutter-md">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <!-- Référence du crédit (bien différenciée) -->
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-md font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2.5 py-0.5 rounded tracking-wide">
+      <i class="bi bi-hash text-on-sidebar text-xs" aria-hidden="true"></i>
+      <span>{{ c.reference }}</span>
+    </span>
+
+              <!-- Canal (couleurs officielles Angular / Telegram) -->
+              @switch (c.channel) {
+                @case ('TELEGRAM') {
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#229ED9]/10 text-[#229ED9] border border-[#229ED9]/30 font-label text-label-md font-medium">
+          <i class="bi bi-telegram" aria-hidden="true"></i>
+          <span>{{ c.channel }}</span>
+        </span>
+                }
+                @case ('ANGULAR') {
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#DD0031]/10 text-[#DD0031] border border-[#DD0031]/30 font-label text-label-md font-medium">
+    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 250 250" fill="currentColor" aria-hidden="true">
+      <path d="M125 30L31.9 63.2l14.2 123.1L125 230l78.9-43.7 14.2-123.1L125 30zm0 22.1l58.1 130.5h-21.7l-11.7-29.2h-49.4l-11.7 29.2H66.9L125 52.1zm17 83.3l-17-40.9-17 40.9h34z"/>
+    </svg>
+    <span>{{ c.channel }}</span>
+  </span>
+                }
+                @default {
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          <i class="bi bi-globe2" aria-hidden="true"></i>
+          <span>{{ c.channel }}</span>
+        </span>
+                }
+              }
+            </div>
+
+            @switch (c.status) {
+              @case ('APPROVED') {
+                <span role="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md self-start sm:self-auto whitespace-nowrap">
+        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+        <span>Acceptée</span>
+      </span>
+              }
+              @case ('PENDING') {
+                <span role="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-warning-tint dark:bg-dark-warning-tint text-light-on-warning-tint dark:text-dark-on-warning-tint font-label text-label-md self-start sm:self-auto whitespace-nowrap">
+        <i class="bi bi-clock-fill" aria-hidden="true"></i>
+        <span>En attente</span>
+      </span>
+              }
+              @case ('REJECTED') {
+                <span role="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint font-label text-label-md self-start sm:self-auto whitespace-nowrap">
+        <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+        <span>Refusée</span>
+      </span>
+              }
+            }
+          </header>
+
+
+          <!-- Chiffres clés -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-gutter-md">
+            <div>
+              <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Montant demandé</p>
+              <p class="font-headline text-title-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {{ c.amount | currency:'MAD':'symbol':'1.2-2' }}
+              </p>
+            </div>
+            <div>
+              <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Durée</p>
+              <p class="font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {{ c.durationMonths }} mois
+              </p>
+            </div>
+            <div>
+              <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date de soumission</p>
+              <p class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                {{ c.createdAt | date:'dd/MM/yyyy HH:mm' }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Motif de décision (affiché si présent) -->
+          @if (c.decisionReason) {
+            <div class="rounded px-gutter-md py-gutter-sm flex items-start gap-gutter-sm border border-light-border dark:border-dark-border"
+                 [class.bg-light-error-tint]="c.status === 'REJECTED'"
+                 [class.dark:bg-dark-error-tint]="c.status === 'REJECTED'"
+                 [class.text-light-on-error-tint]="c.status === 'REJECTED'"
+                 [class.dark:text-dark-on-error-tint]="c.status === 'REJECTED'"
+                 [class.bg-light-surface-secondary]="c.status !== 'REJECTED'"
+                 [class.dark:bg-dark-surface-secondary]="c.status !== 'REJECTED'"
+                 [class.text-light-on-surface-secondary]="c.status !== 'REJECTED'"
+                 [class.dark:text-dark-on-surface-secondary]="c.status !== 'REJECTED'">
+              <i class="bi bi-info-circle-fill mt-0.5" aria-hidden="true"></i>
+              <p class="font-body text-body-md">
+                Motif décision : {{ c.decisionReason }}
+              </p>
+            </div>
+          }
+
+          <!-- Timeline en 3 étapes -->
+          <div class="pt-gutter-sm border-t border-light-border dark:border-dark-border">
+            <ol class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+              <li class="flex items-center gap-gutter-sm">
+                <span class="w-6 h-6 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint inline-flex items-center justify-center shrink-0">
+                  <i class="bi bi-check" aria-hidden="true"></i>
+                </span>
+                <div>
+                  <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Demande soumise</p>
+                  <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
+                    {{ c.createdAt | date:'dd/MM/yyyy' }}
+                  </p>
+                </div>
+              </li>
+
+              <li class="flex items-center gap-gutter-sm">
+                @if (c.status === 'PENDING') {
+                  <span class="w-6 h-6 rounded-full bg-light-warning-tint dark:bg-dark-warning-tint text-light-on-warning-tint dark:text-dark-on-warning-tint inline-flex items-center justify-center shrink-0">
+                    <i class="bi bi-clock" aria-hidden="true"></i>
+                  </span>
+                  <div>
+                    <p class="font-label text-label-md text-light-warning dark:text-dark-warning">En cours d'étude</p>
+                    <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Analyste assigné</p>
+                  </div>
+                } @else {
+                  <span class="w-6 h-6 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint inline-flex items-center justify-center shrink-0">
+                    <i class="bi bi-check" aria-hidden="true"></i>
+                  </span>
+                  <div>
+                    <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">En cours d'étude</p>
+                    <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Analyse terminée</p>
+                  </div>
+                }
+              </li>
+
+              <li class="flex items-center gap-gutter-sm">
+                @switch (c.status) {
+                  @case ('APPROVED') {
+                    <span class="w-6 h-6 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint inline-flex items-center justify-center shrink-0">
+                      <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                      <p class="font-label text-label-md text-light-success dark:text-dark-success">Décision : Acceptée</p>
+                      <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Dossier validé</p>
+                    </div>
+                  }
+                  @case ('REJECTED') {
+                    <span class="w-6 h-6 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint inline-flex items-center justify-center shrink-0">
+                      <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                      <p class="font-label text-label-md text-light-error dark:text-dark-error">Décision : Refusée</p>
+                      <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Voir motif ci-dessus</p>
+                    </div>
+                  }
+                  @default {
+                    <span class="w-6 h-6 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface-secondary dark:text-dark-on-surface-secondary inline-flex items-center justify-center shrink-0">
+                      <i class="bi bi-circle" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                      <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Décision</p>
+                      <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">À venir</p>
+                    </div>
+                  }
+                }
+              </li>
+            </ol>
+          </div>
+        </article>
+      } @empty {
+        <div class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-xl text-center">
+          <i class="bi bi-percent text-2xl text-light-on-surface-secondary dark:text-dark-on-surface-secondary" aria-hidden="true"></i>
+          <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-2">
+            Aucune demande de crédit
+          </p>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mt-1">
+            Déposez votre première demande ci-dessus pour démarrer une étude financière.
+          </p>
+        </div>
+      }
+    </div>
+  </section>
+</div>

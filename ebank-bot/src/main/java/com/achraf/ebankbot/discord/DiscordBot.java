@@ -25,7 +25,7 @@ public class DiscordBot {
         if (event.getAuthor().isBot()) return;
         String query = event.getMessage().getContentRaw();
         String conversationId = "discord-" + event.getChannel().getId();
-        String response = ebankAIAgent.chat(new Prompt(query), conversationId);
+        String response = ebankAIAgent.chat(new Prompt(query), conversationId, "CLIENT", "");
         event.getChannel().sendMessage(response).queue();
     }
 }

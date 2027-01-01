@@ -1,0 +1,46 @@
+/* Masque les libellés de la navigation et le badge "IA" */
+#sidebar-toggle:checked ~ aside nav a > span:not(:first-child),
+#sidebar-toggle:checked ~ aside nav a > span > span,
+#sidebar-toggle:checked ~ aside .border-b a > span:last-child,
+#sidebar-toggle:checked ~ aside .border-t div.overflow-hidden {
+  display: none;
+}
+
+/* Garde le conteneur icône de l'Assistant IA visible et centré */
+#sidebar-toggle:checked ~ aside nav a[routerLink="/bot"] > span:first-child {
+  display: inline-flex;
+  justify-content: center;
+  width: auto;
+}
+
+/* Garde uniquement le logo carré bleu FlowBank-Nexus visible et centré */
+#sidebar-toggle:checked ~ aside .border-b {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+#sidebar-toggle:checked ~ aside .border-b a {
+  justify-content: center;
+}
+
+/* Centre toutes les icônes de la nav et du footer */
+#sidebar-toggle:checked ~ aside nav a {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+#sidebar-toggle:checked ~ aside .border-t > div {
+  justify-content: center;
+}
+
+/* Par défaut (sidebar ouverte) : masque le texte des boutons du tableau Relevés */
+.stmt-action-label {
+  display: none;
+}
+
+/* Quand la sidebar est rétrécie : affiche icône + mot ("Détails" / "Télécharger") */
+#sidebar-toggle:checked ~ div .stmt-action-label {
+  display: inline;
+}

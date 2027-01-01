@@ -1,0 +1,293 @@
+<div class="w-full flex flex-col gap-gutter-lg pb-16">
+
+  <!-- En-tête de section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+        Mes Relevés Mensuels
+      </h2>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Consultez l'historique de vos relevés mensuels, prévisualisez le détail des opérations et téléchargez les PDF certifiés.
+      </p>
+    </div>
+  </div>
+
+  <!-- Formulaire de génération (réservé au staff / conseiller) -->
+  @if (isStaff()) {
+    <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg">
+      <div class="flex flex-col sm:flex-row sm:items-end gap-gutter-md">
+        <div class="w-full sm:w-64">
+          <label for="periodInput" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Période (AAAA-MM)
+          </label>
+          <input
+            id="periodInput"
+            type="month"
+            [(ngModel)]="period"
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          />
+        </div>
+
+        <button
+          type="button"
+          (click)="generate()"
+          [disabled]="isGenerating() || !period"
+          class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
+        >
+          @if (isGenerating()) {
+            <i class="bi bi-arrow-repeat animate-spin" aria-hidden="true"></i>
+            <span>Génération en cours...</span>
+          } @else {
+            <i class="bi bi-file-earmark-plus" aria-hidden="true"></i>
+            <span>Générer les relevés</span>
+          }
+        </button>
+      </div>
+    </section>
+  }
+
+  <!-- Alertes succès / erreur -->
+  @if (successMessage()) {
+    <div role="status" class="rounded bg-light-success-tint dark:bg-dark-success-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-check-circle-fill text-light-on-success-tint dark:text-dark-on-success-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-success-tint dark:text-dark-on-success-tint">
+        {{ successMessage() }}
+      </p>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div role="alert" class="rounded bg-light-warning-tint dark:bg-dark-warning-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-warning-tint dark:text-dark-on-warning-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-warning-tint dark:text-dark-on-warning-tint">
+        {{ errorMessage() }}
+      </p>
+    </div>
+  }
+
+  <!-- Split View : Liste des relevés (gauche) + Aperçu latéral (droite) -->
+  <section class="grid grid-cols-1 xl:grid-cols-12 gap-gutter-md items-start">
+
+    <!-- Gauche : Tableau fluide sans scroll horizontal -->
+    <div [class]="selected() ? 'xl:col-span-7' : 'xl:col-span-12'" class="rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-hidden transition-all duration-300 ease-out">
+      <div class="px-gutter-lg py-gutter-md border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-sm">
+        <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          Relevés générés
+        </h3>
+        <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
+          {{ statements().length }} relevé(s)
+        </span>
+      </div>
+
+      <table class="w-full table-auto text-left border-collapse transition-all duration-300 ease-out">
+        <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+        <tr>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Période</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Compte</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Ouverture</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Crédits</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Débits</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Clôture</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-center">Ops</th>
+          <th scope="col" class="px-2.5 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Actions</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-light-border dark:divide-dark-border">
+          @for (st of statements(); track st.id) {
+            <tr
+              (click)="selected.set(st)"
+              class="cursor-pointer transition-colors duration-state-change hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary"
+              [class.bg-light-surface-secondary]="selected()?.id === st.id"
+              [class.dark:bg-dark-surface-secondary]="selected()?.id === st.id"
+            >
+              <td class="px-2.5 py-3 font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+                {{ st.period }}
+              </td>
+              <td class="px-2.5 py-3">
+                <span class="font-mono text-mono-sm px-1.5 py-0.5 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-border dark:border-dark-border text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
+                  {{ st.accountId }}
+                </span>
+              </td>
+              <td class="px-2.5 py-3 text-right font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                {{ st.openingBalance | number:'1.2-2' }}
+              </td>
+              <td class="px-2.5 py-3 text-right font-body text-body-md font-medium text-light-success dark:text-dark-success tabular-nums whitespace-nowrap">
+                +{{ st.totalCredit | number:'1.2-2' }}
+              </td>
+              <td class="px-2.5 py-3 text-right font-body text-body-md font-medium text-light-error dark:text-dark-error tabular-nums whitespace-nowrap">
+                -{{ st.totalDebit | number:'1.2-2' }}
+              </td>
+              <td class="px-2.5 py-3 text-right font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+                {{ st.closingBalance | number:'1.2-2' }}
+              </td>
+              <td class="px-2.5 py-3 text-center whitespace-nowrap">
+                <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-border dark:border-dark-border font-label text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                  {{ st.operationCount }}
+                </span>
+              </td>
+              <td class="px-2.5 py-3 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-gutter-xs">
+                  <button
+                    type="button"
+                    title="Détails"
+                    aria-label="Détails"
+                    (click)="$event.stopPropagation(); selected.set(st)"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-all duration-300 ease-out"
+                  >
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    <span class="stmt-action-label">Détails</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Télécharger PDF"
+                    aria-label="Télécharger PDF"
+                    (click)="$event.stopPropagation(); download(st)"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-all duration-300 ease-out"
+                  >
+                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                    <span class="stmt-action-label">Télécharger</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="px-gutter-lg py-gutter-xl text-center">
+                <span class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-2">
+                  <i class="bi bi-file-earmark-x text-headline-md" aria-hidden="true"></i>
+                </span>
+                <p class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                  Aucun relevé disponible pour le moment
+                </p>
+                <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mt-1">
+                  Les relevés mensuels générés apparaîtront automatiquement ici.
+                </p>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Droite : Aperçu du relevé sélectionné (avec opérations) -->
+    @if (selected(); as st) {
+      <aside class="xl:col-span-5 rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface p-gutter-lg flex flex-col gap-gutter-md">
+        <header class="flex items-start justify-between gap-gutter-sm border-b border-light-border dark:border-dark-border pb-gutter-md">
+          <div>
+            <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+              Aperçu du relevé
+            </p>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              {{ st.period }}
+            </h3>
+          </div>
+
+          <div class="flex items-center gap-gutter-xs">
+            <button
+              type="button"
+              (click)="download(st)"
+              class="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+            >
+              <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+              <span>Télécharger PDF</span>
+            </button>
+            <button
+              type="button"
+              (click)="selected.set(null)"
+              aria-label="Fermer l'aperçu"
+              class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-border dark:border-dark-border text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+            >
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+        </header>
+
+        <!-- Feuille d'aperçu style document bancaire -->
+        <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between border-b border-light-border dark:border-dark-border pb-gutter-sm">
+            <div class="flex items-center gap-2">
+              <i class="bi bi-bank2 text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+              <span class="font-headline text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">
+                FlowBank-Nexus
+              </span>
+            </div>
+            <span class="inline-flex items-center gap-1 font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded">
+              {{ st.accountId }}
+            </span>
+          </div>
+
+          <!-- Synthèse des soldes -->
+          <div class="rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-sm flex flex-col gap-1.5">
+            <div class="flex justify-between font-body text-body-md">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Solde d'ouverture</span>
+              <span class="tabular-nums font-medium text-light-on-surface dark:text-dark-on-surface">{{ st.openingBalance | number:'1.2-2' }} MAD</span>
+            </div>
+            <div class="flex justify-between font-body text-body-md">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Total crédits</span>
+              <span class="tabular-nums font-medium text-light-success dark:text-dark-success">+{{ st.totalCredit | number:'1.2-2' }} MAD</span>
+            </div>
+            <div class="flex justify-between font-body text-body-md">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Total débits</span>
+              <span class="tabular-nums font-medium text-light-error dark:text-dark-error">-{{ st.totalDebit | number:'1.2-2' }} MAD</span>
+            </div>
+            <div class="flex justify-between font-body text-body-md border-t border-light-border dark:border-dark-border pt-1.5 mt-1">
+              <span class="font-semibold text-light-on-surface dark:text-dark-on-surface">Solde de clôture</span>
+              <span class="tabular-nums font-semibold text-light-on-surface dark:text-dark-on-surface">{{ st.closingBalance | number:'1.2-2' }} MAD</span>
+            </div>
+          </div>
+
+          <!-- Détail des opérations -->
+          <div>
+            <h4 class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-gutter-xs">
+              Opérations du relevé ({{ st.lines.length }})
+            </h4>
+            <div class="rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border sticky top-0">
+                <tr>
+                  <th scope="col" class="px-2.5 py-2 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date</th>
+                  <th scope="col" class="px-2.5 py-2 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type</th>
+                  <th scope="col" class="px-2.5 py-2 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Montant</th>
+                  <th scope="col" class="px-2.5 py-2 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Description</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-light-border dark:divide-dark-border">
+                  @for (line of st.lines; track line.id) {
+                    <tr>
+                      <td class="px-2.5 py-2 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                        {{ line.operationDate | date:'dd/MM/yyyy HH:mm' }}
+                      </td>
+                      <td class="px-2.5 py-2 whitespace-nowrap">
+                        @if (line.type === 'CREDIT') {
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md">
+                            {{ line.type }}
+                          </span>
+                        } @else {
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint font-label text-label-md">
+                            {{ line.type }}
+                          </span>
+                        }
+                      </td>
+                      <td
+                        class="px-2.5 py-2 text-right font-body text-body-md font-medium tabular-nums whitespace-nowrap"
+                        [class.text-light-success]="line.type === 'CREDIT'"
+                        [class.dark:text-dark-success]="line.type === 'CREDIT'"
+                        [class.text-light-error]="line.type === 'DEBIT'"
+                        [class.dark:text-dark-error]="line.type === 'DEBIT'"
+                      >
+                        {{ line.type === 'CREDIT' ? '+' : '-' }}{{ line.amount | number:'1.2-2' }} MAD
+                      </td>
+                      <td class="px-2.5 py-2 font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary break-words">
+                        {{ line.description }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </aside>
+    }
+  </section>
+</div>

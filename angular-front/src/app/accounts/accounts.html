@@ -1,41 +1,441 @@
-<div class="p-3">
-  @if (loadingService.isLoading()) {
-    <div class="spinner-border text-primary" role="status">
-      <span class="visually-hidden">Loading...</span>
+<div class="w-full flex flex-col gap-gutter-lg pb-16">
+
+  <!-- En-tête de section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+        Gestion des Comptes Bancaires
+      </h2>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Créez, modifiez ou filtrez les comptes clients, consultez leurs détails et publiez des opérations sur Kafka.
+      </p>
+    </div>
+  </div>
+
+  <!-- Alerte d'erreur -->
+  @if (errorMessage()) {
+    <div role="alert" class="rounded bg-light-error-tint dark:bg-dark-error-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-error-tint dark:text-dark-on-error-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-error-tint dark:text-dark-on-error-tint">
+        {{ errorMessage() }}
+      </p>
     </div>
   }
-  @if (accounts$ | async; as state) {
-    @if (state.status === RequestStatus.ERROR) {
-      <div class="alert alert-danger">
-        {{ state.errorMessage }}
+
+  <!-- Formulaire Création / Modification -->
+  <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg">
+    <div class="flex items-center justify-between gap-gutter-sm mb-gutter-md">
+      <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+        <i [class]="editingId() !== null ? 'bi bi-pencil-square text-light-warning dark:text-dark-warning' : 'bi bi-plus-circle text-light-primary dark:text-dark-primary'" aria-hidden="true"></i>
+        <span>{{ editingId() !== null ? 'Modifier le compte ' + editingId() : 'Nouveau compte' }}</span>
+      </h3>
+      @if (editingId() !== null) {
+        <span class="px-2.5 py-0.5 rounded-full bg-light-warning-tint dark:bg-dark-warning-tint text-light-on-warning-tint dark:text-dark-on-warning-tint font-label text-label-md">
+          Mode édition
+        </span>
+      }
+    </div>
+
+    <form (ngSubmit)="submitForm()" class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
+      <div class="md:col-span-3">
+        <label for="accBalance" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+          Solde (MAD)
+        </label>
+        <input
+          id="accBalance"
+          [(ngModel)]="form.balance"
+          name="balance"
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+        />
       </div>
-    } @else if (state.status === RequestStatus.SUCCESS) {
-      <table class="table table-striped table-hover">
-        <thead>
+
+      <div class="md:col-span-2">
+        <label for="accType" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+          Type
+        </label>
+        <select
+          id="accType"
+          [(ngModel)]="form.type"
+          name="type"
+          class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+        >
+          <option value="CURRENT">CURRENT</option>
+          <option value="SAVING">SAVING</option>
+        </select>
+      </div>
+
+      <div class="md:col-span-4">
+        <label for="accCustomer" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+          Client
+        </label>
+        <select
+          id="accCustomer"
+          [(ngModel)]="form.customerId"
+          name="customerId"
+          required
+          class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+        >
+          @for (c of customers(); track c.id) {
+            <option [ngValue]="c.id">{{ c.name }} ({{ c.email }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="md:col-span-3 flex items-center gap-gutter-xs">
+        <button
+          type="submit"
+          [disabled]="loadingService.isLoading()"
+          class="flex-1 inline-flex items-center justify-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
+        >
+          <i [class]="editingId() !== null ? 'bi bi-check-lg' : 'bi bi-plus-lg'" aria-hidden="true"></i>
+          <span>{{ editingId() !== null ? 'Mettre à jour' : 'Créer' }}</span>
+        </button>
+
+        @if (editingId() !== null) {
+          <button
+            type="button"
+            (click)="resetForm()"
+            class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded border border-light-border dark:border-dark-border bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+          >
+            Annuler
+          </button>
+        }
+      </div>
+    </form>
+  </section>
+
+  <!-- Barre de filtre par client -->
+  <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <label for="filterCust" class="sr-only">Filtrer par client</label>
+      <select
+        id="filterCust"
+        [(ngModel)]="filterCustomerId"
+        class="w-full sm:w-72 rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+      >
+        <option [ngValue]="null">Tous les clients</option>
+        @for (c of customers(); track c.id) {
+          <option [ngValue]="c.id">{{ c.name }}</option>
+        }
+      </select>
+
+      <button
+        type="button"
+        (click)="filterByCustomer()"
+        class="inline-flex items-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+      >
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        <span>Filtrer</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="loadAllAccounts()"
+        class="inline-flex items-center gap-1.5 px-gutter-md py-gutter-sm rounded border border-light-border dark:border-dark-border bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+      >
+        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+        <span>Réinitialiser</span>
+      </button>
+    </div>
+
+    @if (loadingService.isLoading()) {
+      <div role="status" class="inline-flex items-center gap-2 font-label text-label-md text-light-primary dark:text-dark-primary">
+        <i class="bi bi-arrow-repeat animate-spin" aria-hidden="true"></i>
+        <span>Chargement...</span>
+      </div>
+    }
+  </section>
+
+  <!-- Tableau des comptes (fluide, sans scroll horizontal gênant) -->
+  <section class="w-full rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full table-auto text-left border-collapse">
+        <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
         <tr>
-          <th>ID</th>
-          <th>Balance</th>
-          <th>Date</th>
-          <th>Type</th>
-          <th>CustomerId</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Solde</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">CustomerId</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Actions</th>
         </tr>
         </thead>
-        <tbody>
-          @for (acc of state.accounts; track acc.id) {
-            <tr>
-              <td>{{ acc.id }}</td>
-              <td>{{ acc.balance | currency:'MAD':'symbol':'1.2-2' }}</td>
-              <td>{{ acc.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
-              <td>{{ acc.type }}</td>
-              <td>{{ acc.customerId }}</td>
+        <tbody class="divide-y divide-light-border dark:divide-dark-border">
+          @for (acc of accounts(); track acc.id) {
+            <tr
+              class="hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+              [class.bg-light-surface-secondary]="selectedAccount()?.id === acc.id"
+              [class.dark:bg-dark-surface-secondary]="selectedAccount()?.id === acc.id"
+            >
+              <td class="px-3 py-3 align-middle whitespace-nowrap">
+                <span class="inline-flex items-center gap-1 font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded">
+                  {{ acc.id }}
+                </span>
+              </td>
+
+              <td class="px-3 py-3 align-middle text-right font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+                {{ acc.balance | currency:'MAD':'symbol':'1.2-2' }}
+              </td>
+
+              <td class="px-3 py-3 align-middle font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                {{ acc.createdAt | date:'dd/MM/yyyy HH:mm' }}
+              </td>
+
+              <td class="px-3 py-3 align-middle whitespace-nowrap">
+                @if (acc.type === 'SAVING') {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md">
+                    <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                    <span>{{ acc.type }}</span>
+                  </span>
+                } @else {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary font-label text-label-md">
+                    <i class="bi bi-wallet2" aria-hidden="true"></i>
+                    <span>{{ acc.type }}</span>
+                  </span>
+                }
+              </td>
+
+              <td class="px-3 py-3 align-middle font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                {{ acc.customerId }}
+              </td>
+
+              <td class="px-3 py-3 align-middle text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-gutter-xs">
+                  <button
+                    type="button"
+                    (click)="viewDetails(acc.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label-md hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    <span>Détails</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="startEdit(acc)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-warning dark:text-dark-warning font-label text-label-md hover:bg-light-warning-tint dark:hover:bg-dark-warning-tint transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                    <span>Modifier</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="deleteAccount(acc.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-error dark:text-dark-error font-label text-label-md hover:bg-light-error-tint dark:hover:bg-dark-error-tint transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                    <span>Supprimer</span>
+                  </button>
+                </div>
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="5" class="text-center text-muted">Aucun compte trouvé.</td>
+              <td colspan="6" class="px-gutter-md py-gutter-xl text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                Aucun compte trouvé.
+              </td>
             </tr>
           }
         </tbody>
       </table>
-    }
+    </div>
+  </section>
+
+  <!-- Détail complet des deux tables (BankAccount + Customer) + Opérations Kafka -->
+  @if (selectedAccount(); as sel) {
+    <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-primary/30 dark:border-dark-primary/40 overflow-hidden">
+      <header class="px-gutter-lg py-gutter-md bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <i class="bi bi-bank text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+          <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Détail complet du compte
+          </h3>
+          <span class="font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface px-2 py-0.5 rounded">
+            {{ sel.id }}
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="selectedAccount.set(null)"
+          aria-label="Fermer le détail"
+          class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+        >
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="p-gutter-lg flex flex-col gap-gutter-lg">
+        <!-- Infos Compte & Client -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md flex flex-col gap-2">
+            <h4 class="font-label text-label-md uppercase tracking-wide text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+              Informations du compte (bank_account)
+            </h4>
+            <p class="font-body text-body-md flex justify-between">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID :</span>
+              <span class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface">{{ sel.id }}</span>
+            </p>
+            <p class="font-body text-body-md flex justify-between">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Solde :</span>
+              <span class="font-semibold text-light-primary dark:text-dark-primary tabular-nums">{{ sel.balance | currency:'MAD':'symbol':'1.2-2' }}</span>
+            </p>
+            <p class="font-body text-body-md flex justify-between">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type :</span>
+              <span class="font-medium text-light-on-surface dark:text-dark-on-surface">{{ sel.type }}</span>
+            </p>
+            <p class="font-body text-body-md flex justify-between">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date de création :</span>
+              <span class="tabular-nums text-light-on-surface dark:text-dark-on-surface">{{ sel.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+            </p>
+            <p class="font-body text-body-md flex justify-between">
+              <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Customer ID :</span>
+              <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">{{ sel.customerId }}</span>
+            </p>
+          </div>
+
+          <div class="rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md flex flex-col gap-2">
+            <h4 class="font-label text-label-md uppercase tracking-wide text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+              Informations du client (customer)
+            </h4>
+            @if (sel.customer) {
+              <p class="font-body text-body-md flex justify-between">
+                <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID :</span>
+                <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">{{ sel.customer.id }}</span>
+              </p>
+              <p class="font-body text-body-md flex justify-between">
+                <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Nom :</span>
+                <span class="font-semibold text-light-on-surface dark:text-dark-on-surface">{{ sel.customer.name }}</span>
+              </p>
+              <p class="font-body text-body-md flex justify-between">
+                <span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Email :</span>
+                <span class="text-light-on-surface dark:text-dark-on-surface break-all">{{ sel.customer.email }}</span>
+              </p>
+            } @else {
+              <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                Informations client indisponibles.
+              </p>
+            }
+          </div>
+        </div>
+
+        <!-- Nouvelle opération (publiée sur Kafka) -->
+        <div class="border-t border-light-border dark:border-dark-border pt-gutter-lg">
+          <h4 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mb-gutter-sm flex items-center gap-2">
+            <i class="bi bi-broadcast text-light-success dark:text-dark-success" aria-hidden="true"></i>
+            <span>Nouvelle opération (publiée sur Kafka)</span>
+          </h4>
+          <form (ngSubmit)="submitOperation()" class="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-end">
+            <div class="md:col-span-3">
+              <label for="opType" class="sr-only">Type d'opération</label>
+              <select
+                id="opType"
+                [(ngModel)]="opForm.type"
+                name="opType"
+                class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+              >
+                <option value="CREDIT">CREDIT</option>
+                <option value="DEBIT">DEBIT</option>
+              </select>
+            </div>
+            <div class="md:col-span-3">
+              <label for="opAmount" class="sr-only">Montant</label>
+              <input
+                id="opAmount"
+                [(ngModel)]="opForm.amount"
+                name="opAmount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                placeholder="Montant"
+                required
+                class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+              />
+            </div>
+            <div class="md:col-span-4">
+              <label for="opDesc" class="sr-only">Description</label>
+              <input
+                id="opDesc"
+                [(ngModel)]="opForm.description"
+                name="opDesc"
+                type="text"
+                placeholder="Description"
+                class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+              />
+            </div>
+            <div class="md:col-span-2">
+              <button
+                type="submit"
+                class="w-full inline-flex items-center justify-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-light-success dark:bg-dark-success text-light-on-success dark:text-dark-on-success font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+              >
+                <i class="bi bi-send-check" aria-hidden="true"></i>
+                <span>Valider</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Historique des opérations -->
+        <div>
+          <h4 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mb-gutter-sm">
+            Historique des opérations ({{ operations().length }})
+          </h4>
+          <div class="rounded border border-light-border dark:border-dark-border overflow-x-auto">
+            <table class="w-full table-auto text-left border-collapse">
+              <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+              <tr>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type</th>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Montant</th>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Description</th>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date</th>
+              </tr>
+              </thead>
+              <tbody class="divide-y divide-light-border dark:divide-dark-border">
+                @for (op of operations(); track op.id) {
+                  <tr class="hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change">
+                    <td class="px-3 py-2.5 whitespace-nowrap">
+                      @if (op.type === 'CREDIT') {
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md">
+                          <i class="bi bi-arrow-down-left" aria-hidden="true"></i>
+                          <span>{{ op.type }}</span>
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint font-label text-label-md">
+                          <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                          <span>{{ op.type }}</span>
+                        </span>
+                      }
+                    </td>
+                    <td
+                      class="px-3 py-2.5 text-right font-body text-body-md font-semibold tabular-nums whitespace-nowrap"
+                      [class.text-light-success]="op.type === 'CREDIT'"
+                      [class.dark:text-dark-success]="op.type === 'CREDIT'"
+                      [class.text-light-error]="op.type === 'DEBIT'"
+                      [class.dark:text-dark-error]="op.type === 'DEBIT'"
+                    >
+                      {{ op.type === 'CREDIT' ? '+' : '-' }}{{ op.amount | currency:'MAD':'symbol':'1.2-2' }}
+                    </td>
+                    <td class="px-3 py-2.5 font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                      {{ op.description || '-' }}
+                    </td>
+                    <td class="px-3 py-2.5 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                      {{ op.operationDate | date:'dd/MM/yyyy HH:mm' }}
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="px-gutter-md py-gutter-lg text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                      Aucune opération sur ce compte.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
   }
 </div>

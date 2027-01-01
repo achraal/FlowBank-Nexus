@@ -6,12 +6,16 @@
 [![Spring AI](https://img.shields.io/badge/Spring%20AI-2.0.1%20%2F%201.1.2-green.svg?logo=spring)](https://spring.io/projects/spring-ai)
 [![Model Context Protocol](https://img.shields.io/badge/Protocol-MCP%20Streamable%20HTTP-purple.svg)](https://modelcontextprotocol.io/)
 [![Angular](https://img.shields.io/badge/Angular-22-DD0031.svg?logo=angular)](https://angular.dev/)
+[![Keycloak](https://img.shields.io/badge/IAM-Keycloak%2026-4D4D4D.svg?logo=keycloak)](https://www.keycloak.org/)
+[![Apache Kafka](https://img.shields.io/badge/Event%20Streaming-Apache%20Kafka%203.9-231F20.svg?logo=apachekafka)](https://kafka.apache.org/)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%2016-336791.svg?logo=postgresql)](https://www.postgresql.org/)
+[![Zipkin](https://img.shields.io/badge/Tracing-Zipkin-FF6600.svg)](https://zipkin.io/)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama%20(Qwen%203.5)-black.svg?logo=ollama)](https://ollama.com/)
 [![Telegram Bot](https://img.shields.io/badge/Telegram-Bot%20API-blue.svg?logo=telegram)](https://core.telegram.org/bots)
 [![Discord Bot](https://img.shields.io/badge/Discord-Bot%20API-5865F2.svg?logo=discord)](https://discord.com/developers/docs)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**FlowBank-Nexus** is a next-generation distributed e-banking platform powered by **Spring Cloud**, **Spring AI**, **Angular**, and Anthropic's **Model Context Protocol (MCP)**. It integrates an intelligent multi-agent banking assistant that autonomously queries and interacts with distributed microservices over MCP Streamable HTTP, accessible across a modern **Angular Web Portal**, **Telegram**, **Discord**, and **Reactive Streaming REST APIs**.
+**FlowBank-Nexus** is a next-generation distributed e-banking platform powered by **Spring Cloud**, **Spring AI**, **Angular 22**, **Keycloak**, **Apache Kafka**, **PostgreSQL**, **Zipkin**, and Anthropic's **Model Context Protocol (MCP)**. It integrates an intelligent multi-agent banking assistant that autonomously queries and interacts with distributed microservices over MCP Streamable HTTP, accessible across a modern **Angular Web Portal**, **Telegram**, **Discord**, and **Reactive Streaming REST APIs**.
 
 ---
 
@@ -22,26 +26,33 @@
 - [Ecosystem & Services Catalog](#-ecosystem--services-catalog)
 - [Angular Web Application](#-angular-web-application)
 - [Model Context Protocol (MCP) & AI Integration](#-model-context-protocol-mcp--ai-integration)
+- [Event-Driven Architecture, Notifications & Observability](#-event-driven-architecture-notifications--observability)
 - [Multi-Channel Bot Interfaces](#-multi-channel-bot-interfaces)
 - [Technology Stack](#-technology-stack)
-- [Prerequisites & Requirements](#-prerequisites--requirements)
-- [Getting Started & Startup Sequence](#-getting-started--startup-sequence)
+- [Prerequisites & Environment Setup](#-prerequisites--environment-setup)
+- [Getting Started](#-getting-started)
 - [Endpoints & Dashboards](#-endpoints--dashboards)
-- [Application Screenshots & Verification](#-application-screenshots--verification)
-- [Configuration Reference](#-configuration-reference)
+- [Application Screenshots & Verification (V2)](#-application-screenshots--verification-v2)
+- [Previous Screenshots (V1)](#-previous-screenshots-v1)
+- [License](#-license)
 
 ---
 
 ## 🏛 Architectural Overview
 
-FlowBank-Nexus decouples core banking domains into resilient microservices while empowering LLMs with runtime tool-execution capabilities using the **Model Context Protocol (MCP)**:
+FlowBank-Nexus decouples core banking domains into resilient microservices with centralized configuration, OAuth2/OIDC security, event-driven messaging, distributed tracing, and AI tool orchestration via **MCP**:
 
-- **Decentralized Services**: Domain services (`customer-service`, `ebank-service`) serve both traditional REST clients and AI agents via MCP.
-- **MCP Client/Server Topology**: Domain services act as **MCP Servers** exposing discrete operations as callable tools. The `ebank-bot` acts as an **MCP Client**, dynamically orchestrating tool invocations based on natural language queries.
-- **Angular Single Page Application**: Standalone modern UI offering real-time bank account inspection and an interactive conversational AI interface with live Markdown rendering and progressive text streaming.
-- **Reactive Streaming & Memory**: `ebank-bot` exposes reactive stream endpoints (`Flux<String>`) with session-scoped `ChatMemory` for context retention.
-- **Multimodal & Multi-Platform**: The conversational agent answers banking queries, handles context memory, and accepts text and image inputs via Telegram and Discord bots.
-- **Resilient Microservices Infrastructure**: Service registration and discovery handled via **Netflix Eureka**, with dynamic routing and global CORS support handled via **Spring Cloud Gateway**.
+- **Centralized Configuration & Discovery**: `config-service` serves unified configuration to all microservices, while `discovery-service` (Netflix Eureka) manages dynamic service registration and discovery.
+- **API Gateway & Security (Keycloak)**: `gateway-service` (Spring Cloud Gateway) handles dynamic routing and CORS, secured by **Keycloak 26** (OAuth2/OIDC, JWT, OTP 2FA, role-based access for Clients and Advisors/Conseillers, and a custom `flowbank-nexus` theme).
+- **Database-per-Service (PostgreSQL 16)**: Dedicated PostgreSQL databases (`customer_db`, `ebank_db`, `credit_db`, `keycloak_db`) initialized automatically via Docker.
+- **Core Banking & Credit Domains**:
+  - `customer-service`: Customer management & MCP Server.
+  - `ebank-service`: Current & Savings accounts, transfers, operation history, batch bank statements (*relevés*), and MCP Server.
+  - `credit-service`: Credit request submission, approval workflow, and MCP Server.
+  - `analytics-service`: Real-time analytics and event consumption.
+- **Event-Driven Messaging (Apache Kafka KRaft)**: Publishes bank operation events (`bank-operations-events`) and credit decision events (`credit-decisions-events`) to drive real-time Angular notifications, Email alerts (Mailpit / SMTP), and Telegram notifications.
+- **MCP Client/Server Topology & AI Assistant**: Domain services act as **MCP Servers** (`/mcp`). `ebank-bot` acts as an **MCP Client** orchestrating Spring AI tool calls with `ChatMemory`, reactive streaming (`Flux<String>`), Telegram, and Discord integration.
+- **Distributed Observability (Zipkin)**: End-to-end trace propagation across Gateway, Microservices, Kafka, and `ebank-bot` for latency and error diagnostics.
 
 ---
 
@@ -50,57 +61,65 @@ FlowBank-Nexus decouples core banking domains into resilient microservices while
 ```mermaid
 flowchart TB
     subgraph Users & Channels [" Client & Messaging Channels "]
-        U1[" Angular Frontend (:4200)\n• Standalone Components\n• Streaming Chat UI + Markdown\n• Reactive Account State "]
-        TG[" Telegram Bot (Multimodal) "]
+        U1[" Angular Frontend (:4200 / :80)\n• Keycloak Auth + OTP\n• Advisor & Client Dashboards\n• Transfers, Statements & Credit\n• Streaming AI Chat "]
+        TG[" Telegram Bot (Multimodal & Alerts) "]
         DC[" Discord Bot "]
     end
 
-    subgraph Edge [" Edge Routing & Discovery "]
-        GW[" API Gateway Service\n(:5555)\n(Spring Cloud Gateway + Global CORS) "]
-        EUK[" Discovery Service\n(:8761)\n(Eureka Server) "]
+    subgraph Security [" Identity & Access Management "]
+        KC[" Keycloak 26 (:8180)\n(flowbank-realm + Custom Theme + OTP) "]
+    end
+
+    subgraph Edge [" Edge, Config & Discovery "]
+        GW[" API Gateway (:5555)\n(Spring Cloud Gateway + JWT + CORS) "]
+        EUK[" Discovery Service (:8761)\n(Eureka Server) "]
+        CFG[" Config Service (:9999)\n(Spring Cloud Config) "]
+    end
+
+    subgraph EventObs [" Event Streaming, Mail & Observability "]
+        KF[" Apache Kafka KRaft (:9092)\n• bank-operations-events\n• credit-decisions-events "]
+        ZP[" Zipkin (:9411)\n(Distributed Tracing) "]
+        MAIL[" SMTP / Mailpit\n(Email Notifications) "]
     end
 
     subgraph AIAgentLayer [" Intelligent Assistant Layer "]
         BOT[" EBank Bot Service (:8083)\n(Spring AI Agent + MCP Client) "]
-        LLM[" Local LLM / Ollama (Qwen 3.5)\n(or Groq / OpenAI / Gemini) "]
+        LLM[" Ollama (Qwen 3.5)\n/ OpenAI / Groq / Gemini "]
     end
 
     subgraph CoreServices [" Core Banking Microservices (MCP Servers) "]
-        CS[" Customer Service (:8081)\n• REST API\n• MCP Server (/mcp) "]
-        BS[" EBank Service (:8082)\n• REST API\n• MCP Server (/mcp) "]
+        CS[" Customer Service (:8081)\n• REST API + MCP (/mcp) "]
+        BS[" EBank Service (:8082)\n• Accounts, Transfers, Batch Statements\n• REST API + MCP (/mcp) "]
+        CR[" Credit Service (:8084)\n• Credit Requests & Decisions\n• REST API + MCP (/mcp) "]
+        AN[" Analytics Service (:8085)\n• Kafka Streams / Analytics "]
     end
 
-    subgraph Storage [" Data Layer "]
-        DB1[(" Customer DB\n(H2 In-Memory) ")]
-        DB2[(" BankAccount DB\n(H2 In-Memory) ")]
+    subgraph Storage [" Data Layer (PostgreSQL 16) "]
+        PG[(" PostgreSQL (:5432)\n• customer_db\n• ebank_db\n• credit_db\n• keycloak_db ")]
     end
 
-    %% Registrations
-    GW -.->|Register / Discover| EUK
-    CS -.->|Register / Discover| EUK
-    BS -.->|Register / Discover| EUK
-    BOT -.->|Register / Discover| EUK
+    %% Auth & Edge
+    U1 -->|OIDC / OAuth2 + OTP| KC
+    U1 -->|Bearer JWT| GW
+    GW -->|Route| CS & BS & CR & AN & BOT
+    GW & CS & BS & CR & AN & BOT -.->|Register| EUK
+    CS & BS & CR & AN & BOT & GW -.->|Fetch Config| CFG
 
-    %% Edge Traffic from Angular Web App
-    U1 -->|GET /EBANK-SERVICE/accounts| GW
-    U1 -->|GET /EBANK-BOT/chatStream| GW
+    %% Inter-service & DB
+    BS -->|OpenFeign| CS
+    CS & BS & CR & KC --> PG
 
-    %% Gateway dynamic proxy routing
-    GW -->|Route /EBANK-CUSTOMER/**| CS
-    GW -->|Route /EBANK-SERVICE/**| BS
-    GW -->|Route /EBANK-BOT/**| BOT
+    %% Events & Observability
+    BS & CR -->|Publish Events| KF
+    KF -->|Consume| AN & BOT
+    BOT -->|Send Alerts| MAIL & TG
+    GW & CS & BS & CR & AN & BOT -.->|Spans| ZP
 
-    %% Inter-service communications
-    BS -->|OpenFeign Client| CS
-    CS --> DB1
-    BS --> DB2
-
-    %% AI Agent Integrations
-    TG -->|Webhook / Polling| BOT
-    DC -->|Events / JDA| BOT
-    BOT <-->|Chat Prompts & Reasoning| LLM
-    BOT -->|MCP Streamable HTTP /mcp| CS
-    BOT -->|MCP Streamable HTTP /mcp| BS
+    %% AI & Bots
+    TG -->|Polling| BOT
+    DC -->|JDA| BOT
+    BOT <-->|Prompts| LLM
+    BOT -->|MCP Streamable HTTP /mcp| CS & BS & CR
 ```
 
 ---
@@ -109,185 +128,110 @@ flowchart TB
 
 | Component | Port | Technology | Description | Key Features |
 | :--- | :---: | :--- | :--- | :--- |
-| **`angular-front`** | `4200` | Angular 22, TypeScript, Bootstrap 5 | Modern Web Portal | Accounts table, live AI chat streaming, Markdown rendering, HTTP loading interceptor. |
-| **`discovery-service`** | `8761` | Eureka Server | Discovery & Registry | Centralized service registry, heartbeat monitoring, instance discovery. |
-| **`gateway-service`** | `5555` | Spring Cloud Gateway | Reactive API Gateway | Dynamic service routing (`DiscoveryClientRouteDefinitionLocator`), Global CORS filter. |
-| **`customer-service`** | `8081` | Spring Boot, JPA, H2 | Customer Management & MCP Server | CRUD operations for customers, H2 persistence, MCP Streamable HTTP server (`/mcp`). |
-| **`ebank-service`** | `8082` | Spring Boot, OpenFeign, H2 | Bank Account Management & MCP Server | Current & Savings account management, OpenFeign customer enrichment, MCP server (`/mcp`). |
-| **`ebank-bot`** | `8083` | Spring AI, MCP Client | AI Banking Assistant & Multi-Channel Bot | Spring AI orchestration, MCP Client, session ChatMemory, reactive `/chatStream`, Telegram & Discord bots. |
+| **`angular-front`** | `4200` / `80` | Angular 22, Tailwind, Bootstrap 5, Chart.js | Modern Web Portal | Keycloak login/OTP, Advisor & Client dashboards, accounts, transfers, batch statements, credit requests, notifications, live AI chat streaming. |
+| **`discovery-service`** | `8761` | Netflix Eureka Server | Service Registry | Centralized service registry and health monitoring. |
+| **`config-service`** | `9999` | Spring Cloud Config Server | Centralized Config | Serves native `config-repo` properties to all microservices. |
+| **`gateway-service`** | `5555` | Spring Cloud Gateway | Reactive API Gateway | Dynamic discovery routing, JWT validation, global CORS. |
+| **`customer-service`** | `8081` | Spring Boot, JPA, PostgreSQL | Customer Management & MCP | Customer CRUD, PostgreSQL persistence, MCP server (`/mcp`). |
+| **`ebank-service`** | `8082` | Spring Boot, OpenFeign, Kafka, PostgreSQL | Core Banking & MCP | Current/Savings accounts, transfers, operation history, batch statements, Kafka producer, MCP server (`/mcp`). |
+| **`credit-service`** | `8084` | Spring Boot, JPA, Kafka, PostgreSQL | Credit Management & MCP | Credit requests, advisor approval workflow, Kafka events, MCP server (`/mcp`). |
+| **`analytics-service`** | `8085` | Spring Boot, Kafka | Banking Analytics | Consumes banking & credit events for real-time analytics. |
+| **`ebank-bot`** | `8083` | Spring AI, MCP Client, Mail, Kafka | AI Assistant & Notifications | Spring AI agent, MCP Client, reactive `/chatStream`, Telegram & Discord bots, email/Telegram alerts. |
 
 ---
 
 ## 💻 Angular Web Application
 
-The `angular-front` application is built with Angular standalone components and reactive architecture:
+The `angular-front` application is built with Angular 22 standalone components, `keycloak-js`, `chart.js`, `ngx-markdown`, and Tailwind/Bootstrap:
 
-- **Bank Accounts View (`/accounts`)**:
-  - Fetches account data dynamically through the Gateway (`http://localhost:5555/EBANK-SERVICE/accounts`).
-  - Implements an immutable reactive state pattern (`AccountListState` with `RequestStatus.SUCCESS` / `RequestStatus.ERROR`).
-  - Utilizes Angular's `@for` control flow and `AsyncPipe` for declarative, leak-free subscriptions.
-
-- **AI Chatbot Interface (`/bot`)**:
-  - Interacts with `http://localhost:5555/EBANK-BOT/chatStream?query=...`.
-  - **Progressive Streaming**: Listens to `HttpEventType.DownloadProgress` via `HttpClient` (`observe: 'events'`, `reportDownloadProgress: true`) to stream LLM tokens in real-time as they are produced.
-  - **Rich Markdown Rendering**: Renders structured LLM output (tables, lists, bold text, code blocks) using `ngx-markdown`.
-
-- **Global Loading Interceptor (`loadingInterceptorInterceptor`)**:
-  - Automatically intercepts outgoing HTTP requests and signals `LoadingService`.
-  - Displays dynamic bootstrap spinner indicators during active queries and API calls.
+- **Authentication & Security (`keycloak-js`)**: Login with custom Keycloak theme (`flowbank-nexus`), OTP two-factor authentication, role-based views (Client vs. Advisor/*Conseiller*), and user profile management.
+- **Advisor Dashboard & Customer Management**: Analytics overview (`Chart.js`) and full customer directory management.
+- **Accounts, Transfers & History**: Account inspection, funds transfer (*virement*), and paginated transfer/operation history.
+- **Bank Statements (*Relevés*)**: Individual account statement view, batch statement generation (*batch relevés*), and detailed statement breakdown.
+- **Credit Requests**: Submit and track credit applications with real-time status updates.
+- **Real-Time Notifications & AI Chat**: In-app Angular notifications, plus `/bot` streaming AI chat (`chatStream` with progressive `HttpEventType.DownloadProgress` and `ngx-markdown`).
 
 ---
 
 ## 🤖 Model Context Protocol (MCP) & AI Integration
 
-FlowBank-Nexus leverages **Spring AI** and the **Model Context Protocol (MCP)** specification over **Streamable HTTP**. Rather than hardcoding API connectors, domain services expose capabilities as self-describing tools to LLMs.
+FlowBank-Nexus leverages **Spring AI** and the **Model Context Protocol (MCP)** specification over **Streamable HTTP** (`customer-service`, `ebank-service`, and `credit-service` each expose `/mcp`):
 
-### Exposed MCP Tools Catalog
+- **`customer-service` (`http://localhost:8081/mcp`)**: Customer lookup and creation tools.
+- **`ebank-service` (`http://localhost:8082/mcp`)**: Account retrieval, balance inspection, and account creation tools.
+- **`credit-service` (`http://localhost:8084/mcp`)**: Credit request inspection and management tools.
+- **`ebank-bot` (`http://localhost:8083`)**: Connects to all three MCP servers, maintains session-scoped `ChatMemory`, and exposes both synchronous (`GET /chat`) and reactive streaming (`GET /chatStream`) endpoints.
 
-#### 1. `customer-service` (`http://localhost:8081/mcp`)
-- `@McpTool getAllCustomers()`: Fetches all customer profiles.
-- `@McpTool getCustomerById(Long id)`: Retrieves customer details by ID.
-- `@McpTool saveCustomer(Customer customer)`: Registers and stores a new customer profile.
+---
 
-#### 2. `ebank-service` (`http://localhost:8082/mcp`)
-- `@McpTool getAllBankAccounts()`: Fetches all bank accounts across the platform.
-- `@McpTool getAccountById(String id)`: Retrieves bank account details and hydrates customer info via OpenFeign.
-- `@McpTool save(BankAccount bankAccount)`: Generates an account UUID, timestamps creation, and persists account details.
+## 📡 Event-Driven Architecture, Notifications & Observability
 
-### How the MCP Client Agent Operates
-1. `ebank-bot` initializes with `spring-ai-starter-mcp-client`.
-2. Connections are registered in `application.properties`:
-   ```properties
-   spring.ai.mcp.client.streamable-http.connections.customer.url=http://localhost:8081/mcp
-   spring.ai.mcp.client.streamable-http.connections.ebank.url=http://localhost:8082/mcp
-   ```
-3. When a user asks: *"What is the balance of customer Achraf's accounts?"*, `EbankAIAgent` formulates a prompt, executes `getAllCustomers` or `getCustomerById`, then calls `getAllBankAccounts`, filters the data, and returns an accurate natural-language response.
-
-### Reactive Streaming Support
-In addition to synchronous chat, `ebank-bot` implements reactive streaming with Project Reactor:
-```java
-public Flux<String> chatStream(Prompt prompt) {
-    return chatClient.prompt(prompt)
-            .stream()
-            .content();
-}
-```
-Exposed via `GET /chatStream?query=...` with `MediaType.TEXT_PLAIN_VALUE` for low-latency token streaming to web clients.
+- **Apache Kafka (KRaft)**: `ebank-service` and `credit-service` publish domain events to `bank-operations-events` and `credit-decisions-events`.
+- **Multi-Channel Notifications**: Operations and credit decisions trigger notifications across **Angular UI**, **Email** (via **Mailpit** in local dev or **Gmail SMTP**), and **Telegram**.
+- **Distributed Tracing (Zipkin)**: Every HTTP request, Feign call, MCP tool call, and Kafka event is traced end-to-end in **Zipkin** (`http://localhost:9411`), making it easy to inspect healthy flows and pinpoint failures across microservices and bots.
 
 ---
 
 ## 💬 Multi-Channel Bot Interfaces
 
-### 1. Angular Web Interface
-- Embedded chat interface with progressive download streaming and markdown parsing.
-- Accessible directly at `http://localhost:4200/bot`.
-
-### 2. Telegram Bot (`TelegramBot.java`)
-- **Library**: `telegrambots-spring-boot-starter`
-- **Multimodal Support**: Accepts text queries and photos. Images sent by users are fetched and parsed into `org.springframework.ai.content.Media` objects for multimodal vision models.
-- **Typing Indicator**: Sends native typing status updates while the LLM generates reasoning steps.
-
-### 3. Discord Bot (`DiscordBot.java`)
-- **Library**: `spring-boot-starter-discord` (JDA)
-- **Real-Time Channel Interaction**: Listens to server messages via `@DiscordMapping`, verifies message origins, delegates processing to `EbankAIAgent`, and queues responses directly into the channel.
-
-### 4. REST & Streaming Endpoints
-- **Synchronous**: `GET http://localhost:8083/chat?query=Your+question`
-- **Reactive Stream**: `GET http://localhost:8083/chatStream?query=Your+question`
-- Also accessible via Gateway: `http://localhost:5555/EBANK-BOT/chat` & `http://localhost:5555/EBANK-BOT/chatStream`
+- **Angular Web Chat**: Embedded streaming AI interface with Markdown & KaTeX rendering (`http://localhost:4200/bot`).
+- **Telegram Bot**: Multimodal support (text & images) + real-time banking & credit notifications.
+- **Discord Bot**: Real-time channel and DM interaction via JDA (`@DiscordMapping`).
+- **REST & Streaming APIs**: `GET /chat?query=...` and `GET /chatStream?query=...` (directly on `:8083` or via Gateway `:5555/EBANK-BOT/...`).
 
 ---
 
 ## 🛠 Technology Stack
 
-### Backend & Cloud Infrastructure
-- **Language & Runtime**: Java 21 (OpenJDK)
-- **Framework**: Spring Boot 3.4+ / 4.1.x
-- **Cloud Infrastructure**: Spring Cloud 2025.1.3 (Netflix Eureka, Spring Cloud Gateway, OpenFeign)
-- **AI & MCP**: Spring AI 2.0.1 / 1.1.2 (`spring-ai-starter-mcp-client`, `spring-ai-starter-mcp-server-webmvc`, `spring-ai-starter-model-ollama`)
-- **Reactive Programming**: Project Reactor (`Flux<String>`)
-- **LLM Backends**: Ollama (`qwen3.5:4b`), configurable with Groq (Llama-3.3 70B), OpenAI (`gpt-3.5-turbo` / `gpt-4o`), or Google Gemini
-- **Bots & Communication**: Telegram Bots API (`6.9.7.1`), Discord JDA (`spring-boot-starter-discord`)
-- **Persistence & ORM**: Spring Data JPA, Hibernate, H2 In-Memory Database
-- **API Documentation**: SpringDoc OpenAPI 3.1.1 (Swagger UI)
-- **Build Tool**: Apache Maven
-
-### Frontend Application
-- **Framework**: Angular 22 (Standalone Components)
-- **Languages**: TypeScript, HTML5, CSS3
-- **Styling & UI**: Bootstrap 5.3, Bootstrap Icons
-- **Markdown & Math**: `ngx-markdown`, `marked-katex-extension`
-- **State & Reactivity**: RxJS 7.8 (Observables, AsyncPipe, HTTP Interceptors)
-- **Package Manager**: npm
+- **Backend**: Java 21, Spring Boot 3.4+ / 4.x, Spring Cloud 2025.1.3 (Config, Eureka, Gateway, OpenFeign), Spring Security OAuth2 Resource Server, Spring Data JPA.
+- **AI & Bots**: Spring AI (MCP Client & Server WebMVC, Ollama / OpenAI / Groq / Gemini), Project Reactor (`Flux<String>`), Telegram Bots API, Discord JDA.
+- **Data, Messaging & IAM**: PostgreSQL 16, Apache Kafka 3.9 (KRaft), Keycloak 26, Mailpit / SMTP.
+- **Observability & Docs**: Zipkin, SpringDoc OpenAPI (Swagger UI).
+- **Frontend**: Angular 22, TypeScript, Tailwind CSS, Bootstrap 5, Chart.js, `keycloak-js`, `ngx-markdown`, RxJS.
+- **Containerization**: Docker & Docker Compose.
 
 ---
 
-## ⚙️ Prerequisites & Requirements
+## ⚙️ Prerequisites & Environment Setup
 
-Before starting the application, ensure you have:
-
-1. **Java Development Kit (JDK) 21** or later:
-   ```bash
-   java -version
-   ```
-2. **Node.js (v18+ or v20+) and npm**:
-   ```bash
-   node -v
-   npm -v
-   ```
-3. **Apache Maven 3.9+** (or use the provided `./mvnw` wrapper).
-4. **Ollama** running locally with the target model:
+1. **Docker & Docker Compose** (recommended for running the full stack: PostgreSQL, Keycloak, Kafka, Zipkin, and all microservices).
+2. **Java 21 (JDK)** and **Node.js (v20+) / npm** (if running services locally).
+3. **Ollama** running locally with the configured model:
    ```bash
    ollama run qwen3.5:4b
    ```
-5. *(Optional)* **Telegram Bot Token** and **Discord Bot Token** configured in `ebank-bot/src/main/resources/application.properties`.
+4. **Environment Variables**: Copy `.env.example` to `.env` and fill in your credentials and tokens:
+   ```bash
+   cp .env.example .env
+   ```
 
 ---
 
-## 🚀 Getting Started & Startup Sequence
+## 🚀 Getting Started
 
-To ensure proper service registration and MCP handshake, start the services in the following order:
+### Option 1: Run Full Stack with Docker Compose (Recommended)
 
-### 1. Start Discovery Service
 ```bash
-cd discovery-service
-./mvnw spring-boot:run
-```
-*Accessible at: `http://localhost:8761`*
+# 1. Configure environment variables
+cp .env.example .env
 
-### 2. Start Gateway Service
-```bash
-cd gateway-service
-./mvnw spring-boot:run
-```
-*Accessible at: `http://localhost:5555`*
-
-### 3. Start Core Banking Services (MCP Servers)
-Open two separate terminal sessions:
-```bash
-# Terminal 1: Customer Service
-cd customer-service
-./mvnw spring-boot:run
-
-# Terminal 2: EBank Service
-cd ebank-service
-./mvnw spring-boot:run
+# 2. Build and start all infrastructure, microservices, and Angular frontend
+docker compose up -d --build
 ```
 
-### 4. Start EBank Bot (MCP Client & AI Agent)
-```bash
-cd ebank-bot
-./mvnw spring-boot:run
-```
-*Accessible at: `http://localhost:8083`*
+### Option 2: Run Infrastructure in Docker & Microservices Locally
 
-### 5. Start Angular Frontend Application
+Start the infrastructure containers (`postgres`, `keycloak`, `kafka`, `zipkin`) first:
 ```bash
-cd angular-front
-npm install
-npm start
+docker compose up -d postgres keycloak kafka zipkin
 ```
-*Accessible at: `http://localhost:4200`*
+Then start the Spring Boot services in order:
+1. `discovery-service` (`./mvnw spring-boot:run`) — `:8761`
+2. `config-service` (`./mvnw spring-boot:run`) — `:9999`
+3. `customer-service`, `ebank-service`, `credit-service`, `analytics-service` — `:8081`, `:8082`, `:8084`, `:8085`
+4. `ebank-bot` — `:8083`
+5. `gateway-service` — `:5555`
+6. `angular-front` (`npm install && npm start`) — `:4200`
 
 ---
 
@@ -295,110 +239,160 @@ npm start
 
 | Service / Interface | URL | Purpose |
 | :--- | :--- | :--- |
-| **Angular Web App** | [http://localhost:4200](http://localhost:4200) | Web portal (Accounts table & AI streaming chat) |
-| **Eureka Registry Dashboard** | [http://localhost:8761](http://localhost:8761) | Monitor active microservice instances |
-| **API Gateway** | [http://localhost:5555](http://localhost:5555) | Unified reverse proxy & dynamic routing |
-| **Customer Service Swagger UI** | [http://localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html) | OpenAPI documentation & testing |
-| **Customer Service H2 Console** | [http://localhost:8081/h2-console](http://localhost:8081/h2-console) | Database viewer (`jdbc:h2:mem:customer-db`) |
-| **EBank Service Swagger UI** | [http://localhost:8082/swagger-ui.html](http://localhost:8082/swagger-ui.html) | OpenAPI documentation & testing |
-| **EBank Service H2 Console** | [http://localhost:8082/h2-console](http://localhost:8082/h2-console) | Database viewer (`jdbc:h2:mem:bankAccount-db`) |
-| **Customer MCP Endpoint** | `http://localhost:8081/mcp` | Streamable HTTP MCP server |
-| **EBank MCP Endpoint** | `http://localhost:8082/mcp` | Streamable HTTP MCP server |
-| **EBank Bot REST Chat** | `http://localhost:8083/chat?query=Bonjour` | Synchronous chatbot query endpoint |
-| **EBank Bot Streaming Chat** | `http://localhost:8083/chatStream?query=Bonjour` | Reactive streaming chatbot endpoint |
+| **Angular Web App (Local / Docker)** | `http://localhost:4200` / `http://localhost:80` | Web portal (Dashboard, Accounts, Transfers, Credit, AI Chat) |
+| **Keycloak Admin & Auth** | `http://localhost:8180` | Identity & Access Management (`flowbank-realm`) |
+| **Eureka Registry Dashboard** | `http://localhost:8761` | Monitor active microservice instances |
+| **Config Server** | `http://localhost:9999` | Centralized Spring Cloud configuration |
+| **API Gateway** | `http://localhost:5555` | Unified reverse proxy & dynamic routing |
+| **Zipkin Tracing UI** | `http://localhost:9411` | Distributed tracing & error inspection |
+| **Customer Service Swagger / MCP** | `http://localhost:8081/swagger-ui.html` / `/mcp` | Customer API & MCP Server |
+| **EBank Service Swagger / MCP** | `http://localhost:8082/swagger-ui.html` / `/mcp` | EBank API & MCP Server |
+| **Credit Service Swagger / MCP** | `http://localhost:8084/swagger-ui.html` / `/mcp` | Credit API & MCP Server |
+| **Analytics Service** | `http://localhost:8085` | Real-time Kafka analytics service |
+| **EBank Bot Chat / Stream** | `http://localhost:8083/chat` / `/chatStream` | AI Banking Assistant endpoints |
 
 ---
 
-## 📸 Application Screenshots & Verification
+## 📸 Application Screenshots & Verification (V2)
 
-Below are test screenshots verifying each component of the FlowBank-Nexus ecosystem in action.
+### 1. Security & Identity (Keycloak + OTP + Profile)
 
-### 1. Service Discovery (Eureka Registry)
+- **Keycloak Login (Custom `flowbank-nexus` Theme)**:
 
-All microservices (`CUSTOMER-SERVICE`, `EBANK-BOT`, `EBANK-SERVICE`, and `GATEWAY-SERVICE`) registered and running with `UP` status on `http://localhost:8761`:
+![Keycloak Login](screens/v2/login.png)
+
+- **OTP Two-Factor Authentication**:
+
+![OTP Verification](screens/v2/otp.png)
+
+- **User Profile**:
+
+![User Profile](screens/v2/profil.png)
+
+---
+
+### 2. Advisor Dashboard, Customers & Accounts
+
+- **Advisor Dashboard (*Tableau de bord Conseiller*)**:
+
+![Advisor Dashboard](screens/v2/dashborad%20conseiller.png)
+
+- **Customers Management**:
+
+![Customers View](screens/v2/client.png)
+
+- **Bank Accounts Overview**:
+
+![Accounts View](screens/v2/accounts.png)
+
+---
+
+### 3. Transfers, Bank Statements (*Relevés*) & Credit Requests
+
+- **Funds Transfer (*Virement*)**:
+
+![Transfer Form](screens/v2/virement.png)
+
+- **Transfer History (*Historique des virements*)**:
+
+![Transfer History](screens/v2/historique%20virement.png)
+
+- **Account Statement (*Relevé d'un compte*)**:
+
+![Account Statement](screens/v2/releve%20d'un%20compte.png)
+
+- **Batch Statements Generation (*Batch Relevés*)**:
+
+![Batch Statements](screens/v2/batch%20releves.png)
+
+- **Statement Details (*Détail du relevé*)**:
+
+![Statement Details](screens/v2/detail%20releve.png)
+
+- **Credit Request (*Demande de crédit*)**:
+
+![Credit Request](screens/v2/demande%20credit.png)
+
+---
+
+### 4. Multi-Channel Notifications (Angular, Email / Mailpit, Telegram)
+
+- **Angular In-App Notification**:
+
+![Angular Notification](screens/v2/notif%20angular.png)
+
+- **Email Notification (Mailpit)**:
+
+![Mailpit Notification](screens/v2/notification%20mailpit.png)
+
+- **Email Notification (SMTP / Gmail)**:
+
+![Email Notification](screens/v2/notif%20mail.jpeg)
+
+- **Telegram Notification**:
+
+![Telegram Notification](screens/v2/notif%20telegram.jpeg)
+
+---
+
+### 5. Telegram Bot Interactions (V2)
+
+| | | |
+| :---: | :---: | :---: |
+| ![Telegram Bot 1](screens/v2/telegram/WhatsApp%20Image%202026-12-22%20at%2001.29.05.jpeg) | ![Telegram Bot 2](screens/v2/telegram/WhatsApp%20Image%202026-12-22%20at%2001.29.05%20(1).jpeg) | ![Telegram Bot 3](screens/v2/telegram/WhatsApp%20Image%202026-12-22%20at%2001.29.05%20(2).jpeg) |
+| ![Telegram Bot 4](screens/v2/telegram/WhatsApp%20Image%202026-12-27%20at%2014.18.20.jpeg) | ![Telegram Bot 5](screens/v2/telegram/WhatsApp%20Image%202026-12-27%20at%2014.21.59.jpeg) | |
+
+---
+
+### 6. Distributed Observability & Tracing (Zipkin)
+
+- **Validated End-to-End Trace**:
+
+![Zipkin Validated Trace](screens/v2/observabilite%20zipkin%20valid%C3%A9e.png)
+
+- **Credit Request Error Trace in Zipkin**:
+
+![Zipkin Credit Request Error](screens/v2/zipkin%20erreur%20demande%20credit.png)
+
+- **EBank Bot Error Trace (Credit Request)**:
+
+![Zipkin EBank Bot Error](screens/v2/zipkin%20erreur%20demande%20credit%20(ebank%20bot%20erreur).png)
+
+- **Telegram Bot Error Context**:
+
+![Telegram Error Context](screens/v2/zipkin%20erreur%20demande%20credit%20(telegram%20erreur).jpeg)
+
+---
+
+## 🗂 Previous Screenshots (V1)
+
+<details>
+<summary>Click to expand V1 verification screenshots (Eureka, Swagger, Angular V1, Telegram & Discord)</summary>
+
+- **Eureka Service Registry**:
 
 ![Eureka Service Registry](screens/eureka%20test.png)
 
-### 2. Angular Web Application (`angular-front`)
-
-- **Bank Accounts View (`/accounts`)**: Displays all bank accounts (`ID`, `Balance`, `Date`, `Type`, `CustomerId`) fetched dynamically through the API Gateway.
+- **Angular Accounts List & ChatStream**:
 
 ![Angular Accounts List](screens/test%20getAllAccounts%20angular.png)
-
-- **AI Chatbot Streaming Interface (`/bot`)**: Demonstrates progressive `chatStream` responses rendered as a Markdown table alongside the global HTTP loading interceptor spinner.
-
 ![Angular ChatStream with Loading Interceptor](screens/test%20angular%20chatStream%20ebank-bot%20avec%20interceptor.png)
 
-### 3. Microservices & AI Endpoints (Swagger UI)
-
-- **Customer Service (`GET /customers`)**: OpenAPI test on `http://localhost:8081/swagger-ui.html` returning customer records (`200 OK`).
+- **Swagger UI (`customer-service`, `ebank-service`, `ebank-bot`)**:
 
 ![Swagger Customer Service getAllCustomers](screens/test%20swagger%20getAll%20customers.png)
-
-- **EBank Service (`GET /accounts`)**: OpenAPI test on `http://localhost:8082/swagger-ui.html` returning bank account records (`200 OK`).
-
 ![Swagger EBank Service getAllBankAccounts](screens/test%20swagger%20getAll%20accounts.png)
-
-- **EBank Bot (`GET /chat`)**: OpenAPI test on `http://localhost:8083/swagger-ui.html` querying `"liste des customers"` and returning MCP-retrieved customer data (`200 OK`).
-
 ![Swagger EBank Bot Chat Endpoint](screens/test%20ebankchatbot.png)
 
-### 4. Multi-Channel Bot Interfaces
-
-- **Telegram Bot (`EbankBot`)**: Querying `"liste des comptes bancaires"` and receiving formatted bank account details retrieved via MCP tools.
+- **Telegram & Discord Bots**:
 
 ![Telegram EbankBot Test](screens/test%20telegram%20ebank%20bot.png)
-
-- **Discord Bot (`ebank-app`)**: Querying `"liste des customers"` via Direct Message and receiving a formatted customer table retrieved via MCP tools.
-
 ![Discord EbankBot Test](screens/test%20discord%20ebank%20bot.png)
 
----
-
-## 📝 Configuration Reference
-
-Key configuration options in `ebank-bot/src/main/resources/application.properties`:
-
-```properties
-# Server configuration
-server.port=8083
-spring.application.name=ebank-bot
-
-# LLM Selection (Ollama Default)
-spring.ai.ollama.base-url=http://localhost:11434
-spring.ai.ollama.chat.model=qwen3.5:4b
-
-# MCP Client Streamable HTTP Endpoints
-spring.ai.mcp.client.streamable-http.connections.customer.url=http://localhost:8081/mcp
-spring.ai.mcp.client.streamable-http.connections.ebank.url=http://localhost:8082/mcp
-
-# Bot Tokens
-telegram.token=YOUR_TELEGRAM_BOT_TOKEN
-discord.token=YOUR_DISCORD_BOT_TOKEN
-```
-
-Global CORS configuration in `gateway-service/src/main/resources/application.yml`:
-
-```yaml
-spring:
-  cloud:
-    gateway:
-      server:
-        webflux:
-          globalcors:
-            cors-configurations:
-              '[/**]':
-                allowedOrigins:
-                  - "*"
-                allowedMethods:
-                  - "*"
-                allowedHeaders:
-                  - "*"
-```
+</details>
 
 ---
 
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
-

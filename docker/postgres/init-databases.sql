@@ -1,2 +1,4 @@
 CREATE DATABASE customer_db;
 CREATE DATABASE ebank_db;
+CREATE DATABASE credit_db;
+CREATE DATABASE keycloak_db;

@@ -1,0 +1,39 @@
+# Services Java
+$javaServices = @(
+  "discovery-service",
+  "config-service",
+  "gateway-service",
+  "customer-service",
+  "ebank-service",
+  "credit-service",
+  "analytics-service",
+  "ebank-bot"
+)
+
+$javaIgnore = @"
+target/
+.git/
+.gitignore
+.idea/
+*.iml
+*.log
+.env
+"@
+
+foreach ($svc in $javaServices) {
+  Set-Content -Path "$svc\.dockerignore" -Value $javaIgnore -Encoding UTF8
+}
+
+# Frontend Angular (adapte le nom du dossier si besoin)
+$frontDir = "angular-front"
+$frontIgnore = @"
+node_modules/
+dist/
+.angular/
+.git/
+.gitignore
+*.log
+.env
+"@
+
+Set-Content -Path "$frontDir\.dockerignore" -Value $frontIgnore -Encoding UTF8

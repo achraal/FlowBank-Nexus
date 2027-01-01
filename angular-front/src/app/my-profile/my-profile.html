@@ -1,0 +1,305 @@
+<div class="max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg pb-16">
+
+  <!-- En-tête de section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+        Mon Profil & Mes Comptes
+      </h2>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Consultez vos informations personnelles, effectuez un virement ou explorez l'historique de vos comptes.
+      </p>
+    </div>
+  </div>
+
+  <!-- Alertes -->
+  @if (errorMessage()) {
+    <div role="alert" class="rounded bg-light-error-tint dark:bg-dark-error-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-error-tint dark:text-dark-on-error-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-error-tint dark:text-dark-on-error-tint">
+        {{ errorMessage() }}
+      </p>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div role="status" class="rounded bg-light-success-tint dark:bg-dark-success-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-check-circle-fill text-light-on-success-tint dark:text-dark-on-success-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-success-tint dark:text-dark-on-success-tint">
+        {{ successMessage() }}
+      </p>
+    </div>
+  }
+
+  <!-- Spinner de chargement -->
+  @if (loadingService.isLoading()) {
+    <div class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex items-center gap-gutter-sm" role="status">
+      <i class="bi bi-arrow-repeat animate-spin text-light-primary dark:text-dark-primary text-lg" aria-hidden="true"></i>
+      <span class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Chargement en cours...
+      </span>
+    </div>
+  }
+
+  <!-- Informations personnelles -->
+  @if (profile(); as p) {
+    <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm border-b border-light-border dark:border-dark-border pb-gutter-sm">
+        <i class="bi bi-person-badge text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+        <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          Informations personnelles
+        </h3>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+        <div>
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID Client</p>
+          <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
+            {{ p.id }}
+          </p>
+        </div>
+        <div>
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Nom</p>
+          <p class="font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface mt-0.5">
+            {{ p.name }}
+          </p>
+        </div>
+        <div>
+          <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Email</p>
+          <p class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface mt-0.5">
+            {{ p.email }}
+          </p>
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- Formulaire Virement -->
+  @if (myAccounts().length > 0) {
+    <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm border-b border-light-border dark:border-dark-border pb-gutter-sm">
+        <i class="bi bi-send text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+        <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+          Effectuer un virement
+        </h3>
+      </div>
+
+      <form (ngSubmit)="submitTransfer()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-gutter-md items-end">
+        <div class="lg:col-span-3">
+          <label for="sourceAccountId" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Compte source
+          </label>
+          <select
+            id="sourceAccountId"
+            [(ngModel)]="transferForm.sourceAccountId"
+            name="sourceAccountId"
+            required
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          >
+            @for (acc of myAccounts(); track acc.id) {
+              <option [value]="acc.id">{{ acc.id }} ({{ acc.balance | currency:'MAD':'symbol':'1.0-0' }})</option>
+            }
+          </select>
+        </div>
+
+        <div class="lg:col-span-3">
+          <label for="destinationAccountId" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Compte destinataire (ID)
+          </label>
+          <input
+            id="destinationAccountId"
+            [(ngModel)]="transferForm.destinationAccountId"
+            name="destinationAccountId"
+            type="text"
+            placeholder="ex: ACC-2001-MA"
+            required
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          />
+        </div>
+
+        <div class="lg:col-span-2">
+          <label for="transferAmount" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Montant (MAD)
+          </label>
+          <input
+            id="transferAmount"
+            [(ngModel)]="transferForm.amount"
+            name="amount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            required
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface tabular-nums focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          />
+        </div>
+
+        <div class="lg:col-span-2">
+          <label for="transferDesc" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+            Motif
+          </label>
+          <input
+            id="transferDesc"
+            [(ngModel)]="transferForm.description"
+            name="description"
+            type="text"
+            placeholder="Motif"
+            class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+          />
+        </div>
+
+        <div class="lg:col-span-2">
+          <button
+            type="submit"
+            class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+          >
+            <i class="bi bi-send" aria-hidden="true"></i>
+            <span>Envoyer</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <!-- Tableau des comptes bancaires -->
+  <section class="flex flex-col gap-gutter-sm">
+    <div class="flex items-center justify-between">
+      <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+        Mes comptes bancaires
+      </h3>
+      <span class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">
+        {{ myAccounts().length }} compte(s)
+      </span>
+    </div>
+
+    <div class="rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+          <tr>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID Compte</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Solde</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date de création</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Actions</th>
+          </tr>
+          </thead>
+          <tbody class="divide-y divide-light-border dark:divide-dark-border">
+            @for (acc of myAccounts(); track acc.id) {
+              <tr
+                class="transition-colors duration-state-change hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary"
+                [class.bg-light-surface-secondary]="selectedAccountId() === acc.id"
+                [class.dark:bg-dark-surface-secondary]="selectedAccountId() === acc.id"
+              >
+                <td class="px-gutter-md py-gutter-md">
+                  <span class="font-mono text-mono-md font-medium text-light-on-surface dark:text-dark-on-surface bg-light-surface-secondary dark:bg-dark-surface-secondary px-2 py-0.5 rounded border border-light-border dark:border-dark-border">
+                    {{ acc.id }}
+                  </span>
+                </td>
+                <td class="px-gutter-md py-gutter-md font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface">
+                  {{ acc.type }}
+                </td>
+                <td class="px-gutter-md py-gutter-md text-right font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+                  {{ acc.balance | currency:'MAD':'symbol':'1.2-2' }}
+                </td>
+                <td class="px-gutter-md py-gutter-md font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                  {{ acc.createdAt | date:'dd/MM/yyyy HH:mm' }}
+                </td>
+                <td class="px-gutter-md py-gutter-md text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    (click)="viewOperations(acc.id)"
+                    class="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label-md hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    <span>Voir opérations</span>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="px-gutter-md py-gutter-lg text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                  Aucun compte associé à votre profil.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Historique des opérations du compte sélectionné -->
+  @if (selectedAccountId(); as accId) {
+    <section class="rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-hidden">
+      <div class="px-gutter-lg py-gutter-md border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <i class="bi bi-list-ul text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+          <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Historique des opérations —
+          </h3>
+          <span class="font-mono text-mono-md font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded">
+            {{ accId }}
+          </span>
+        </div>
+        <button
+          type="button"
+          aria-label="Fermer l'historique"
+          (click)="selectedAccountId.set(null); operations.set([])"
+          class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-secondary hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+        >
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+          <tr>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Montant</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Description</th>
+            <th scope="col" class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date</th>
+          </tr>
+          </thead>
+          <tbody class="divide-y divide-light-border dark:divide-dark-border">
+            @for (op of operations(); track op.id) {
+              <tr class="hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change">
+                <td class="px-gutter-md py-gutter-sm whitespace-nowrap">
+                  @if (op.type === 'CREDIT') {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md">
+                      <i class="bi bi-arrow-down-left" aria-hidden="true"></i>
+                      <span>{{ op.type }}</span>
+                    </span>
+                  } @else {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-error-tint dark:bg-dark-error-tint text-light-on-error-tint dark:text-dark-on-error-tint font-label text-label-md">
+                      <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                      <span>{{ op.type }}</span>
+                    </span>
+                  }
+                </td>
+                <td class="px-gutter-md py-gutter-sm text-right font-body text-body-md font-medium tabular-nums whitespace-nowrap"
+                    [class.text-light-success]="op.type === 'CREDIT'"
+                    [class.dark:text-dark-success]="op.type === 'CREDIT'"
+                    [class.text-light-error]="op.type !== 'CREDIT'"
+                    [class.dark:text-dark-error]="op.type !== 'CREDIT'">
+                  {{ op.amount | currency:'MAD':'symbol':'1.2-2' }}
+                </td>
+                <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                  {{ op.description || '-' }}
+                </td>
+                <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                  {{ op.operationDate | date:'dd/MM/yyyy HH:mm' }}
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="px-gutter-md py-gutter-lg text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                  Aucune opération sur ce compte.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

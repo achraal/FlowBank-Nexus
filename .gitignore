@@ -18,7 +18,16 @@ target/
 *.iws
 *.iml
 *.ipr
-*.env
+
+### Environment & Secrets ###
+.env
+.env.*
+
+### Logs & OS ###
+*.log
+logs/
+.DS_Store
+Thumbs.db
 
 ### NetBeans ###
 /nbproject/private/

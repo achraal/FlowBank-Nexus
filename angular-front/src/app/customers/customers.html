@@ -1,0 +1,273 @@
+<div class="w-full flex flex-col gap-gutter-lg pb-16">
+
+  <!-- En-tête de section -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+    <div>
+      <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+        Gestion des Clients
+      </h2>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        Ajoutez, modifiez ou supprimez les fiches clients et consultez leurs comptes bancaires associés.
+      </p>
+    </div>
+  </div>
+
+  <!-- Alerte d'erreur -->
+  @if (errorMessage()) {
+    <div role="alert" class="rounded bg-light-error-tint dark:bg-dark-error-tint border border-light-border dark:border-dark-border px-gutter-md py-gutter-sm flex items-start gap-gutter-sm">
+      <i class="bi bi-exclamation-triangle-fill text-light-on-error-tint dark:text-dark-on-error-tint mt-0.5" aria-hidden="true"></i>
+      <p class="font-body text-body-md text-light-on-error-tint dark:text-dark-on-error-tint">
+        {{ errorMessage() }}
+      </p>
+    </div>
+  }
+
+  <!-- Formulaire Création / Modification -->
+  <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border p-gutter-lg">
+    <div class="flex items-center justify-between gap-gutter-sm mb-gutter-md">
+      <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+        <i [class]="editingId() !== null ? 'bi bi-pencil-square text-light-warning dark:text-dark-warning' : 'bi bi-person-plus text-light-primary dark:text-dark-primary'" aria-hidden="true"></i>
+        <span>{{ editingId() !== null ? 'Modifier le client #' + editingId() : 'Nouveau client' }}</span>
+      </h3>
+      @if (editingId() !== null) {
+        <span class="px-2.5 py-0.5 rounded-full bg-light-warning-tint dark:bg-dark-warning-tint text-light-on-warning-tint dark:text-dark-on-warning-tint font-label text-label-md">
+          Mode édition
+        </span>
+      }
+    </div>
+
+    <form (ngSubmit)="submitForm()" class="grid grid-cols-1 md:grid-cols-12 gap-gutter-md items-end">
+      <div class="md:col-span-4">
+        <label for="custName" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+          Nom
+        </label>
+        <input
+          id="custName"
+          [(ngModel)]="form.name"
+          name="name"
+          type="text"
+          required
+          minlength="2"
+          placeholder="Ex. Karim Benali"
+          class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+        />
+      </div>
+
+      <div class="md:col-span-4">
+        <label for="custEmail" class="block font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-1">
+          Email
+        </label>
+        <input
+          id="custEmail"
+          [(ngModel)]="form.email"
+          name="email"
+          type="email"
+          required
+          placeholder="ex. client@domaine.ma"
+          class="w-full rounded bg-light-surface dark:bg-dark-surface border border-input-border dark:border-dark-border px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+        />
+      </div>
+
+      <div class="md:col-span-4 flex items-center gap-gutter-xs">
+        <button
+          type="submit"
+          [disabled]="loadingService.isLoading()"
+          class="flex-1 inline-flex items-center justify-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-state-change"
+        >
+          <i [class]="editingId() !== null ? 'bi bi-check-lg' : 'bi bi-plus-lg'" aria-hidden="true"></i>
+          <span>{{ editingId() !== null ? 'Mettre à jour' : 'Ajouter' }}</span>
+        </button>
+
+        @if (editingId() !== null) {
+          <button
+            type="button"
+            (click)="resetForm()"
+            class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded border border-light-border dark:border-dark-border bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:opacity-90 transition-colors duration-state-change"
+          >
+            Annuler
+          </button>
+        }
+      </div>
+    </form>
+  </section>
+
+  <!-- Indicateur de chargement -->
+  @if (loadingService.isLoading()) {
+    <div role="status" class="inline-flex items-center gap-2 font-label text-label-md text-light-primary dark:text-dark-primary">
+      <i class="bi bi-arrow-repeat animate-spin" aria-hidden="true"></i>
+      <span>Chargement...</span>
+    </div>
+  }
+
+  <!-- Tableau des clients -->
+  <section class="w-full rounded-md border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full table-auto text-left border-collapse">
+        <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+        <tr>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Nom</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Email</th>
+          <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Actions</th>
+        </tr>
+        </thead>
+        <tbody class="divide-y divide-light-border dark:divide-dark-border">
+          @for (c of customers(); track c.id) {
+            <tr
+              class="hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+              [class.bg-light-surface-secondary]="selectedCustomer()?.id === c.id"
+              [class.dark:bg-dark-surface-secondary]="selectedCustomer()?.id === c.id"
+            >
+              <td class="px-3 py-3 align-middle whitespace-nowrap">
+                <span class="inline-flex items-center gap-1 font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded">
+                  #{{ c.id }}
+                </span>
+              </td>
+
+              <td class="px-3 py-3 align-middle font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface">
+                {{ c.name }}
+              </td>
+
+              <td class="px-3 py-3 align-middle font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary break-all">
+                {{ c.email }}
+              </td>
+
+              <td class="px-3 py-3 align-middle text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-gutter-xs">
+                  <button
+                    type="button"
+                    (click)="viewDetails(c.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-primary dark:text-dark-primary font-label text-label-md hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    <span>Détails</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="startEdit(c)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-warning dark:text-dark-warning font-label text-label-md hover:bg-light-warning-tint dark:hover:bg-dark-warning-tint transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                    <span>Modifier</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="deleteCustomer(c.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-error dark:text-dark-error font-label text-label-md hover:bg-light-error-tint dark:hover:bg-dark-error-tint transition-colors duration-state-change"
+                  >
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                    <span>Supprimer</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="px-gutter-md py-gutter-xl text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                Aucun client trouvé.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Détail complet du client et ses comptes associés -->
+  @if (selectedCustomer(); as sel) {
+    <section class="rounded-md bg-light-surface dark:bg-dark-surface border border-light-primary/30 dark:border-dark-primary/40 overflow-hidden">
+      <header class="px-gutter-lg py-gutter-md bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <i class="bi bi-person-badge text-light-primary dark:text-dark-primary" aria-hidden="true"></i>
+          <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Détail complet du client
+          </h3>
+          <span class="font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface px-2 py-0.5 rounded">
+            #{{ sel.id }}
+          </span>
+        </div>
+        <button
+          type="button"
+          (click)="selectedCustomer.set(null); selectedCustomerAccounts.set([])"
+          aria-label="Fermer le détail"
+          class="inline-flex items-center justify-center w-8 h-8 rounded border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change"
+        >
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="p-gutter-lg flex flex-col gap-gutter-lg">
+        <!-- Informations du client -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md rounded bg-light-background dark:bg-dark-background border border-light-border dark:border-dark-border p-gutter-md">
+          <div>
+            <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID</p>
+            <p class="font-mono text-mono-sm font-semibold text-light-on-surface dark:text-dark-on-surface mt-0.5">{{ sel.id }}</p>
+          </div>
+          <div>
+            <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Nom</p>
+            <p class="font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface mt-0.5">{{ sel.name }}</p>
+          </div>
+          <div>
+            <p class="font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Email</p>
+            <p class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface mt-0.5 break-all">{{ sel.email }}</p>
+          </div>
+        </div>
+
+        <!-- Comptes bancaires associés -->
+        <div>
+          <h4 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mb-gutter-sm">
+            Comptes bancaires associés ({{ selectedCustomerAccounts().length }})
+          </h4>
+          <div class="rounded border border-light-border dark:border-dark-border overflow-x-auto">
+            <table class="w-full table-auto text-left border-collapse">
+              <thead class="bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-border dark:border-dark-border">
+              <tr>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ID</th>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Type</th>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-right">Solde</th>
+                <th scope="col" class="px-3 py-gutter-sm font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Date de création</th>
+              </tr>
+              </thead>
+              <tbody class="divide-y divide-light-border dark:divide-dark-border">
+                @for (acc of selectedCustomerAccounts(); track acc.id) {
+                  <tr class="hover:bg-light-surface-secondary dark:hover:bg-dark-surface-secondary transition-colors duration-state-change">
+                    <td class="px-3 py-2.5 whitespace-nowrap">
+                      <span class="font-mono text-mono-sm font-semibold text-on-sidebar-active bg-sidebar dark:bg-dark-surface-secondary px-2 py-0.5 rounded">
+                        {{ acc.id }}
+                      </span>
+                    </td>
+                    <td class="px-3 py-2.5 whitespace-nowrap">
+                      @if (acc.type === 'SAVING') {
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-success-tint dark:bg-dark-success-tint text-light-on-success-tint dark:text-dark-on-success-tint font-label text-label-md">
+                          <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                          <span>{{ acc.type }}</span>
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary font-label text-label-md">
+                          <i class="bi bi-wallet2" aria-hidden="true"></i>
+                          <span>{{ acc.type }}</span>
+                        </span>
+                      }
+                    </td>
+                    <td class="px-3 py-2.5 text-right font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+                      {{ acc.balance | currency:'MAD':'symbol':'1.2-2' }}
+                    </td>
+                    <td class="px-3 py-2.5 font-label text-label-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums whitespace-nowrap">
+                      {{ acc.createdAt | date:'dd/MM/yyyy HH:mm' }}
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="px-gutter-md py-gutter-lg text-center font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+                      Aucun compte associé à ce client.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  }
+</div>
