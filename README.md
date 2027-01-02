@@ -44,12 +44,12 @@ FlowBank-Nexus decouples core banking domains into resilient microservices with 
 
 - **Centralized Configuration & Discovery**: `config-service` serves unified configuration to all microservices, while `discovery-service` (Netflix Eureka) manages dynamic service registration and discovery.
 - **API Gateway & Security (Keycloak)**: `gateway-service` (Spring Cloud Gateway) handles dynamic routing and CORS, secured by **Keycloak 26** (OAuth2/OIDC, JWT, OTP 2FA, role-based access for Clients and Advisors/Conseillers, and a custom `flowbank-nexus` theme).
-- **Database-per-Service (PostgreSQL 16)**: Dedicated PostgreSQL databases (`customer_db`, `ebank_db`, `credit_db`, `keycloak_db`) initialized automatically via Docker.
-- **Core Banking & Credit Domains**:
+- **Database-per-Service (PostgreSQL 16 + Flyway)**: Dedicated PostgreSQL databases (`customer_db`, `ebank_db`, `credit_db`, `keycloak_db`) initialized automatically via Docker, with **Flyway** managing schema migrations for `customer-service`, `ebank-service`, and `credit-service`.
+- **Core Banking, Batch & Resilience**:
   - `customer-service`: Customer management & MCP Server.
-  - `ebank-service`: Current & Savings accounts, transfers, operation history, batch bank statements (*relevés*), and MCP Server.
+  - `ebank-service`: Current & Savings accounts, transfers, operation history, **Spring Batch** bank statements (*batch relevés*), **Resilience4j** circuit breaker on OpenFeign calls, and MCP Server.
   - `credit-service`: Credit request submission, approval workflow, and MCP Server.
-  - `analytics-service`: Real-time analytics and event consumption.
+  - `analytics-service`: Real-time analytics and Kafka event consumption.
 - **Event-Driven Messaging (Apache Kafka KRaft)**: Publishes bank operation events (`bank-operations-events`) and credit decision events (`credit-decisions-events`) to drive real-time Angular notifications, Email alerts (Mailpit / SMTP), and Telegram notifications.
 - **MCP Client/Server Topology & AI Assistant**: Domain services act as **MCP Servers** (`/mcp`). `ebank-bot` acts as an **MCP Client** orchestrating Spring AI tool calls with `ChatMemory`, reactive streaming (`Flux<String>`), Telegram, and Discord integration.
 - **Distributed Observability (Zipkin)**: End-to-end trace propagation across Gateway, Microservices, Kafka, and `ebank-bot` for latency and error diagnostics.
@@ -58,10 +58,15 @@ FlowBank-Nexus decouples core banking domains into resilient microservices with 
 
 ## 📐 System Architecture Diagram
 
+![FlowBank-Nexus System Architecture](screens/architecture/flowbank_nexus_architecture.png)
+
+<details>
+<summary>View interactive Mermaid diagram</summary>
+
 ```mermaid
 flowchart TB
     subgraph Users & Channels [" Client & Messaging Channels "]
-        U1[" Angular Frontend (:4200 / :80)\n• Keycloak Auth + OTP\n• Advisor & Client Dashboards\n• Transfers, Statements & Credit\n• Streaming AI Chat "]
+        U1[" Angular 22 Portal (:4200 / Nginx :80)\n• Keycloak Auth + OTP\n• Advisor & Client Dashboards\n• Transfers, Statements & Credit\n• Streaming AI Chat "]
         TG[" Telegram Bot (Multimodal & Alerts) "]
         DC[" Discord Bot "]
     end
@@ -88,10 +93,10 @@ flowchart TB
     end
 
     subgraph CoreServices [" Core Banking Microservices (MCP Servers) "]
-        CS[" Customer Service (:8081)\n• REST API + MCP (/mcp) "]
-        BS[" EBank Service (:8082)\n• Accounts, Transfers, Batch Statements\n• REST API + MCP (/mcp) "]
-        CR[" Credit Service (:8084)\n• Credit Requests & Decisions\n• REST API + MCP (/mcp) "]
-        AN[" Analytics Service (:8085)\n• Kafka Streams / Analytics "]
+        CS[" Customer Service (:8081)\n• REST API + Flyway + MCP (/mcp) "]
+        BS[" EBank Service (:8082)\n• Accounts, Transfers, Spring Batch Statements\n• Flyway + Resilience4j + MCP (/mcp) "]
+        CR[" Credit Service (:8084)\n• Credit Requests & Decisions\n• Flyway + MCP (/mcp) "]
+        AN[" Analytics Service (:8085)\n• Kafka Consumer / Analytics "]
     end
 
     subgraph Storage [" Data Layer (PostgreSQL 16) "]
@@ -106,7 +111,7 @@ flowchart TB
     CS & BS & CR & AN & BOT & GW -.->|Fetch Config| CFG
 
     %% Inter-service & DB
-    BS -->|OpenFeign| CS
+    BS -->|OpenFeign + Resilience4j| CS
     CS & BS & CR & KC --> PG
 
     %% Events & Observability
@@ -122,19 +127,21 @@ flowchart TB
     BOT -->|MCP Streamable HTTP /mcp| CS & BS & CR
 ```
 
+</details>
+
 ---
 
 ## 🧩 Ecosystem & Services Catalog
 
 | Component | Port | Technology | Description | Key Features |
 | :--- | :---: | :--- | :--- | :--- |
-| **`angular-front`** | `4200` / `80` | Angular 22, Tailwind, Bootstrap 5, Chart.js | Modern Web Portal | Keycloak login/OTP, Advisor & Client dashboards, accounts, transfers, batch statements, credit requests, notifications, live AI chat streaming. |
+| **`angular-front`** | `4200` / `80` | Angular 22, Nginx, Tailwind, Bootstrap 5, Chart.js | Modern Web Portal | Keycloak login/OTP, Advisor & Client dashboards, accounts, transfers, batch statements, credit requests, notifications, live AI chat streaming. |
 | **`discovery-service`** | `8761` | Netflix Eureka Server | Service Registry | Centralized service registry and health monitoring. |
 | **`config-service`** | `9999` | Spring Cloud Config Server | Centralized Config | Serves native `config-repo` properties to all microservices. |
 | **`gateway-service`** | `5555` | Spring Cloud Gateway | Reactive API Gateway | Dynamic discovery routing, JWT validation, global CORS. |
-| **`customer-service`** | `8081` | Spring Boot, JPA, PostgreSQL | Customer Management & MCP | Customer CRUD, PostgreSQL persistence, MCP server (`/mcp`). |
-| **`ebank-service`** | `8082` | Spring Boot, OpenFeign, Kafka, PostgreSQL | Core Banking & MCP | Current/Savings accounts, transfers, operation history, batch statements, Kafka producer, MCP server (`/mcp`). |
-| **`credit-service`** | `8084` | Spring Boot, JPA, Kafka, PostgreSQL | Credit Management & MCP | Credit requests, advisor approval workflow, Kafka events, MCP server (`/mcp`). |
+| **`customer-service`** | `8081` | Spring Boot, JPA, Flyway, PostgreSQL | Customer Management & MCP | Customer CRUD, Flyway migrations, PostgreSQL persistence, MCP server (`/mcp`). |
+| **`ebank-service`** | `8082` | Spring Boot, Spring Batch, OpenFeign, Resilience4j, Kafka, Flyway, PostgreSQL | Core Banking & MCP | Current/Savings accounts, transfers, operation history, Spring Batch statements, Resilience4j circuit breaker, Kafka producer, MCP server (`/mcp`). |
+| **`credit-service`** | `8084` | Spring Boot, JPA, Flyway, Kafka, PostgreSQL | Credit Management & MCP | Credit requests, advisor approval workflow, Flyway migrations, Kafka events, MCP server (`/mcp`). |
 | **`analytics-service`** | `8085` | Spring Boot, Kafka | Banking Analytics | Consumes banking & credit events for real-time analytics. |
 | **`ebank-bot`** | `8083` | Spring AI, MCP Client, Mail, Kafka | AI Assistant & Notifications | Spring AI agent, MCP Client, reactive `/chatStream`, Telegram & Discord bots, email/Telegram alerts. |
 
@@ -183,11 +190,11 @@ FlowBank-Nexus leverages **Spring AI** and the **Model Context Protocol (MCP)** 
 
 ## 🛠 Technology Stack
 
-- **Backend**: Java 21, Spring Boot 3.4+ / 4.x, Spring Cloud 2025.1.3 (Config, Eureka, Gateway, OpenFeign), Spring Security OAuth2 Resource Server, Spring Data JPA.
+- **Backend**: Java 21, Spring Boot 3.4+ / 4.x, Spring Cloud 2025.1.3 (Config, Eureka, Gateway, OpenFeign, Resilience4j Circuit Breaker), Spring Batch, Spring Security OAuth2 Resource Server, Spring Data JPA.
 - **AI & Bots**: Spring AI (MCP Client & Server WebMVC, Ollama / OpenAI / Groq / Gemini), Project Reactor (`Flux<String>`), Telegram Bots API, Discord JDA.
-- **Data, Messaging & IAM**: PostgreSQL 16, Apache Kafka 3.9 (KRaft), Keycloak 26, Mailpit / SMTP.
-- **Observability & Docs**: Zipkin, SpringDoc OpenAPI (Swagger UI).
-- **Frontend**: Angular 22, TypeScript, Tailwind CSS, Bootstrap 5, Chart.js, `keycloak-js`, `ngx-markdown`, RxJS.
+- **Data, Migrations, Messaging & IAM**: PostgreSQL 16, Flyway, Apache Kafka 3.9 (KRaft), Keycloak 26, Mailpit / SMTP.
+- **Observability & Docs**: Zipkin, Spring Boot Actuator, SpringDoc OpenAPI (Swagger UI).
+- **Frontend**: Angular 22, TypeScript, Tailwind CSS, Bootstrap 5, Chart.js, `keycloak-js`, `ngx-markdown`, RxJS, Nginx (Docker).
 - **Containerization**: Docker & Docker Compose.
 
 ---
